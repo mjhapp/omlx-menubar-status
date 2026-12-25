@@ -159,9 +159,34 @@ struct OnlineContentView: View {
             }
             if let usage {
                 ProgressView(value: usage.fraction)
+                    .tint(Self.pressureTint(memory.pressureLevel))
                     .accessibilityLabel("Model memory used")
             }
+            let thresholds = Self.thresholdText(memory)
+            if let thresholds {
+                Text(thresholds)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .accessibilityElement(children: .combine)
+            }
         }
+    }
+
+    /// Server pressure levels other than "ok" tint the usage bar.
+    private static func pressureTint(_ level: String?) -> Color? {
+        switch level {
+        case nil, "ok": nil
+        case "critical", "hard": .red
+        default: .orange
+        }
+    }
+
+    private static func thresholdText(_ memory: MemoryUsage) -> String? {
+        let parts: [String] = [
+            memory.softBytes.map { "Soft \(StatusFormat.bytes($0))" },
+            memory.hardBytes.map { "Hard \(StatusFormat.bytes($0))" },
+        ].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private static func memoryUsage(

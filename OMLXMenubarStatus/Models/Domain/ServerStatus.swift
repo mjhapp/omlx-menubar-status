@@ -136,6 +136,9 @@ struct MemoryUsage: Equatable, Sendable {
     var maxBytes: Int?
     /// For example "ok". Unknown levels stay verbatim.
     var pressureLevel: String?
+    /// Server-configured memory pressure thresholds, when reported.
+    var softBytes: Int? = nil
+    var hardBytes: Int? = nil
 }
 
 /// High-level reachability and auth state, as shown in the menu bar.

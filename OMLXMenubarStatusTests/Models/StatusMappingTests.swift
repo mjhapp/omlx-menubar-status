@@ -23,6 +23,8 @@ struct StatusMappingTests {
         #expect(memory.usedBytes == 31_501_724_030)
         #expect(memory.maxBytes == 88_573_582_832)
         #expect(memory.pressureLevel == "ok")
+        #expect(memory.softBytes == 79_716_224_548)
+        #expect(memory.hardBytes == 84_144_903_690)
 
         let ssdCache = try #require(stats.ssdCache)
         #expect(ssdCache.totalBytes == 13_314_398_617)

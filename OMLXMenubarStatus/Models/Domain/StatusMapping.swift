@@ -142,5 +142,7 @@ extension MemoryUsage {
         usedBytes = activeModels.modelMemoryUsed
         maxBytes = activeModels.modelMemoryMax
         pressureLevel = activeModels.memoryPressure?.pressureLevel
+        softBytes = activeModels.memoryPressure?.softBytes
+        hardBytes = activeModels.memoryPressure?.hardBytes
     }
 }
