@@ -1,24 +1,40 @@
 import SwiftUI
 
+/// How a card's trailing badge reads against its tint.
+enum CardBadgeStyle {
+    /// Tinted mono text with no container.
+    case plain
+    /// Soft tinted capsule.
+    case soft
+    /// Opaque container with rounded-square corners (the hit-rate chip).
+    case solid
+}
+
 /// Bordered card used across the dashboard: uppercase title, optional
-/// trailing pill badge, and a content slot. Content-only — every value is
+/// trailing badge, and a content slot. Content-only — every value is
 /// handed in as display text. Cards stretch to fill their grid row so
 /// paired cards always share a height.
 struct MetricCard<Content: View>: View {
     let title: String
     var badge: String?
     var badgeTint: Color?
+    var badgeStyle: CardBadgeStyle = .soft
+    var badgeContainer: Color?
     @ViewBuilder let content: () -> Content
 
     init(
         title: String,
         badge: String? = nil,
         badgeTint: Color? = nil,
+        badgeStyle: CardBadgeStyle = .soft,
+        badgeContainer: Color? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.title = title
         self.badge = badge
         self.badgeTint = badgeTint
+        self.badgeStyle = badgeStyle
+        self.badgeContainer = badgeContainer
         self.content = content
     }
 
@@ -27,15 +43,11 @@ struct MetricCard<Content: View>: View {
             HStack(spacing: 6) {
                 Text(title.uppercased())
                     .font(DashboardTheme.cardTitleFont)
+                    .tracking(0.5)
                     .foregroundStyle(.secondary)
+                Spacer(minLength: 6)
                 if let badge {
-                    Text(badge)
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(badgeTint ?? .secondary)
-                        .monospacedDigit()
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1)
-                        .background((badgeTint ?? Color.secondary).opacity(0.15), in: Capsule())
+                    badgeLabel(badge)
                 }
             }
             content()
@@ -44,6 +56,28 @@ struct MetricCard<Content: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(DashboardTheme.cardPadding)
         .cardSurface()
+    }
+
+    @ViewBuilder
+    private func badgeLabel(_ text: String) -> some View {
+        let tint = badgeTint ?? Color.secondary
+        let label = Text(text)
+            .font(.caption.weight(.medium))
+            .monospaced()
+            .foregroundStyle(tint)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+        switch badgeStyle {
+        case .plain:
+            label
+        case .soft:
+            label.background(tint.opacity(0.15), in: Capsule())
+        case .solid:
+            label.background(
+                badgeContainer ?? tint.opacity(0.2),
+                in: RoundedRectangle(cornerRadius: 6)
+            )
+        }
     }
 }
 
@@ -84,6 +118,74 @@ struct CardHeadlineMetric: View {
                 .minimumScaleFactor(0.75)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Large monospaced figure with a small mono caption baseline-aligned to
+/// the trailing edge — e.g. "29.98 GB" with "of 51.57 GB".
+struct CardFigurePair: View {
+    let value: String
+    var caption: String?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(value)
+                .font(DashboardTheme.metricFont)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            if let caption {
+                Spacer(minLength: 8)
+                Text(caption)
+                    .font(.caption)
+                    .monospaced()
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Thick full-round usage bar: adaptive track, tinted fill, and optional
+/// soft/hard threshold ticks.
+struct TrackBar: View {
+    let fraction: Double
+    let tint: Color
+    var softFraction: Double?
+    var hardFraction: Double?
+
+    private static let height: CGFloat = 8
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            let fill = min(1, max(0, fraction)) * width
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(.primary.opacity(0.08))
+                Capsule()
+                    .fill(tint)
+                    .frame(width: fill)
+                if let softFraction {
+                    tick(at: min(softFraction, 1) * width)
+                }
+                if let hardFraction {
+                    tick(at: min(hardFraction, 1) * width)
+                }
+            }
+        }
+        .frame(height: Self.height)
+        .accessibilityElement()
+        .accessibilityValue(
+            "\(Int((min(1, max(0, fraction)) * 100).rounded())) percent"
+        )
+    }
+
+    private func tick(at x: CGFloat) -> some View {
+        Rectangle()
+            .fill(.primary.opacity(0.55))
+            .frame(width: 1.5)
+            .offset(x: x)
     }
 }
 

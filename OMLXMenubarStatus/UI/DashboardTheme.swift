@@ -1,8 +1,10 @@
 import SwiftUI
+import AppKit
 
 /// Layout tokens for the dashboard redesign, following the Stitch screen's
-/// spacing and corner radii. Colors stay semantic — the app keeps the
-/// system palette so light/dark appearance and AA contrast come for free.
+/// spacing and corner radii. Colors stay semantic except for the two
+/// design accents (memory rust, cache green) the screen calls for; both
+/// carry dark-mode variants so contrast holds in each appearance.
 enum DashboardTheme {
     // MARK: - Spacing scale
 
@@ -27,6 +29,41 @@ enum DashboardTheme {
     /// Large monospaced-digit numeral for headline metrics.
     static var metricFont: Font {
         .title3.weight(.semibold).monospacedDigit()
+    }
+
+    // MARK: - Card accents
+
+    /// Rust for the memory percent and usage bar, matching the design's
+    /// primary; lightened in dark mode for contrast.
+    static let memoryAccent = Color(
+        nsColor: Self.adaptive(
+            light: NSColor(red: 0.61, green: 0.18, blue: 0.0, alpha: 1),
+            dark: NSColor(red: 1.0, green: 0.58, blue: 0.38, alpha: 1)
+        )
+    )
+
+    /// Deep green for the cache hit-rate chip and budget bar, matching
+    /// the design's secondary; lightened in dark mode for contrast.
+    static let cacheGreen = Color(
+        nsColor: Self.adaptive(
+            light: NSColor(red: 0.12, green: 0.42, blue: 0.23, alpha: 1),
+            dark: NSColor(red: 0.45, green: 0.85, blue: 0.60, alpha: 1)
+        )
+    )
+
+    /// Mint container behind the cache chip, matching the design's
+    /// secondary-container; a translucent green in dark mode.
+    static let cacheContainer = Color(
+        nsColor: Self.adaptive(
+            light: NSColor(red: 0.77, green: 1.0, blue: 0.80, alpha: 1),
+            dark: NSColor(red: 0.45, green: 0.85, blue: 0.60, alpha: 0.22)
+        )
+    )
+
+    private static func adaptive(light: NSColor, dark: NSColor) -> NSColor {
+        NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+        }
     }
 
     /// Rounded tinted container behind an icon, like the header bolt.
