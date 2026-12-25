@@ -271,7 +271,6 @@ struct CacheCard: View {
                             label: "Cached tokens",
                             value: StatusFormat.tokens(cachedTokens)
                         )
-                        Divider()
                     }
                     CardMetricRow(label: "Cache size", value: sizeText)
                     if let fill = metrics.fillFraction {
@@ -281,6 +280,7 @@ struct CacheCard: View {
                             .tint(.green)
                             .accessibilityLabel("Cache budget used")
                     }
+                    Divider()
                     if let files = cache.totalFiles {
                         CardMetricRow(label: "Cache files", value: StatusFormat.tokens(files))
                     }

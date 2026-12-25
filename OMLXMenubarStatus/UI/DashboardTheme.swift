@@ -43,22 +43,29 @@ enum DashboardTheme {
     }
 }
 
-/// Dashboard card surface: a light interior that stands out from the
-/// window's grey vibrancy in both appearances — white in light mode, an
-/// elevated near-black in dark mode. The hairline border keeps the edge
-/// readable in light mode.
+/// Dashboard card surface: a fill that clearly stands out from the
+/// popover's grey vibrancy in both appearances — pure white in light mode,
+/// an elevated grey in dark mode — with a soft shadow for separation.
 private struct CardSurface: ViewModifier {
     let cornerRadius: CGFloat
+
+    @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
         content
             .background(
                 RoundedRectangle(cornerRadius: cornerRadius)
-                    .fill(Color(nsColor: .textBackgroundColor))
+                    .fill(scheme == .dark ? Color(white: 0.18) : .white)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius)
                     .strokeBorder(.quaternary, lineWidth: 1)
+            )
+            .shadow(
+                color: .black.opacity(scheme == .dark ? 0.4 : 0.12),
+                radius: 2,
+                x: 0,
+                y: 1
             )
     }
 }
