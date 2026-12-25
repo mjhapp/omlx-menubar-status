@@ -68,10 +68,19 @@ struct OnlineContentView: View {
                 "Cache efficiency",
                 stats?.cacheEfficiency.map(StatusFormat.percent) ?? dash
             )
-            statRow(
-                "Cache (SSD)",
-                stats?.ssdCache.map(Self.ssdCacheText) ?? dash
-            )
+            if let cache = stats?.ssdCache {
+                if cache.isUnavailable {
+                    statRow("Cache (SSD)", "unavailable")
+                } else {
+                    statRow("Cache size", cache.totalBytes.map(StatusFormat.bytes) ?? dash)
+                    statRow(
+                        "Cache budget",
+                        cache.diskMaxBytes.flatMap { $0 > 0 ? $0 : nil }
+                            .map(StatusFormat.bytes) ?? dash
+                    )
+                    statRow("Cache files", cache.totalFiles.map(StatusFormat.tokens) ?? dash)
+                }
+            }
             statRow(
                 "Avg prefill",
                 stats?.averagePrefillTokensPerSecond
