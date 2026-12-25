@@ -26,6 +26,10 @@ enum PreviewSamples {
                 "id": "Qwen3-8B-4bit",
                 "active_requests": 1,
                 "waiting_requests": 0,
+                "estimated_size": 4650000000,
+                "estimated_size_formatted": "4.7GB",
+                "actual_size": 4650000000,
+                "actual_size_formatted": "4.7GB",
                 "generating": [
                   {
                     "request_id": "g1",
@@ -94,7 +98,46 @@ enum PreviewSamples {
             idleSeconds: 754,
             prefill: nil,
             generation: nil,
-            engineActivities: []
+            engineActivities: [],
+            sizeLabel: "4.7GB",
+            ttlRemainingSeconds: 240
+        )
+    }
+
+    static var loadingModel: ModelActivity {
+        ModelActivity(
+            id: "Qwen3-8B-4bit",
+            phase: .idle,
+            isPinned: false,
+            isLoading: true,
+            activeRequests: 0,
+            waitingRequests: 0,
+            idleSeconds: nil,
+            prefill: nil,
+            generation: nil,
+            engineActivities: [],
+            sizeLabel: "4.7GB",
+            loading: ModelLoadProgress(
+                elapsedSeconds: 12,
+                estimatedTotalSeconds: 40,
+                remainingSeconds: 28
+            )
+        )
+    }
+
+    static var pinnedModel: ModelActivity {
+        ModelActivity(
+            id: "Embedder",
+            phase: .idle,
+            isPinned: true,
+            isLoading: false,
+            activeRequests: 0,
+            waitingRequests: 0,
+            idleSeconds: 12_400,
+            prefill: nil,
+            generation: nil,
+            engineActivities: [],
+            sizeLabel: "0.6GB"
         )
     }
 }

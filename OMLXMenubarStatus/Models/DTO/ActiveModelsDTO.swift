@@ -24,6 +24,17 @@ struct ActiveModelDTO: Codable, Sendable, Equatable {
     var generating: [GeneratingRequestDTO]?
     /// Engine-reported activity for engines without an oMLX scheduler.
     var activities: [EngineActivityDTO]?
+    /// Weight size in bytes, plus the server-formatted display string.
+    var estimatedSize: Int?
+    var estimatedSizeFormatted: String?
+    var actualSize: Int?
+    var actualSizeFormatted: String?
+    /// Seconds until an unpinned model unloads from memory; null when pinned.
+    var ttlRemainingSeconds: Double?
+    /// Server-computed load progress, present only while `isLoading`.
+    var loadingElapsedSeconds: Double?
+    var loadingEstimatedSeconds: Double?
+    var loadingRemainingSecondsEstimate: Double?
 }
 
 struct WaitingRequestDTO: Codable, Sendable, Equatable {

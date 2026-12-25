@@ -161,7 +161,9 @@ enum Fixtures {
             "prefilling": [],
             "generating": [],
             "activities": [],
-            "idle_seconds": 44455.94
+            "idle_seconds": 44455.94,
+            "estimated_size_formatted": "4.7GB",
+            "ttl_remaining_seconds": 240.5
           }
         ],
         "model_memory_used": 15000000000,
@@ -169,6 +171,28 @@ enum Fixtures {
         "memory_pressure": {"enabled": true, "pressure_level": "ok"},
         "total_active_requests": 0,
         "total_waiting_requests": 0
+      }
+    }
+    """#
+
+    /// A model mid-load: sizes plus the server's load progress estimate.
+    static let activityLoading = #"""
+    {
+      "active_models": {
+        "models": [
+          {
+            "id": "Qwen3-8B-4bit",
+            "is_loading": true,
+            "loading_elapsed_seconds": 12.5,
+            "loading_estimated_seconds": 40.0,
+            "loading_remaining_seconds_estimate": 27.5,
+            "estimated_size": 4650000000,
+            "estimated_size_formatted": "4.7GB",
+            "actual_size": 4650000000,
+            "actual_size_formatted": "4.7GB",
+            "idle_seconds": null
+          }
+        ]
       }
     }
     """#

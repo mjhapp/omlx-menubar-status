@@ -14,6 +14,12 @@ struct ModelActivityRow: View {
                     .fontWeight(.medium)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                if let size = model.sizeLabel {
+                    Text(size)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("Model size \(size)")
+                }
                 if model.isPinned {
                     Image(systemName: "pin.fill")
                         .foregroundStyle(.secondary)
@@ -34,13 +40,7 @@ struct ModelActivityRow: View {
     @ViewBuilder
     private var detail: some View {
         if model.isLoading {
-            HStack(spacing: 6) {
-                ProgressView()
-                    .controlSize(.small)
-                Text("Loading model…")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            loadingDetail
         } else {
             switch model.phase {
             case .prefilling:
@@ -69,13 +69,57 @@ struct ModelActivityRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             case .idle:
-                if let idle = model.idleSeconds {
-                    Text("Idle \(StatusFormat.duration(idle))")
+                if let line = idleLine {
+                    Text(line)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
         }
+    }
+
+    /// Load progress with the server's own estimate, falling back to an
+    /// indeterminate spinner while no estimate exists yet.
+    @ViewBuilder
+    private var loadingDetail: some View {
+        if let loading = model.loading,
+           let elapsed = loading.elapsedSeconds,
+           let estimated = loading.estimatedTotalSeconds,
+           estimated > 0
+        {
+            let fraction = min(1, elapsed / estimated)
+            let remaining = loading.remainingSeconds ?? max(0, estimated - elapsed)
+            VStack(alignment: .leading, spacing: 2) {
+                ProgressView(value: fraction)
+                    .accessibilityLabel("Loading model progress")
+                Text("Loading model… · ETA \(StatusFormat.duration(remaining))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        } else {
+            HStack(spacing: 6) {
+                ProgressView()
+                    .controlSize(.small)
+                Text("Loading model…")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// Idle duration plus how long the model stays resident: pinned models
+    /// never unload; others count down to eviction.
+    private var idleLine: String? {
+        var parts: [String] = []
+        if let idle = model.idleSeconds {
+            parts.append("Idle \(StatusFormat.duration(idle))")
+        }
+        if model.isPinned {
+            parts.append("pinned — stays loaded")
+        } else if let ttl = model.ttlRemainingSeconds {
+            parts.append("unloads in \(StatusFormat.duration(ttl))")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     @ViewBuilder
@@ -126,7 +170,9 @@ private extension ModelActivity {
 #Preview("Model rows") {
     VStack(spacing: 8) {
         ModelActivityRow(model: PreviewSamples.busyModel)
+        ModelActivityRow(model: PreviewSamples.loadingModel)
         ModelActivityRow(model: PreviewSamples.idleModel)
+        ModelActivityRow(model: PreviewSamples.pinnedModel)
     }
     .padding(12)
     .frame(width: 320)

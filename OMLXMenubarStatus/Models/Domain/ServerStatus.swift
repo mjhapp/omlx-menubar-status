@@ -46,6 +46,19 @@ struct ModelActivity: Equatable, Sendable, Identifiable {
     var generation: GenerationProgress?
     /// Engine-reported activity rows (non-scheduler engines).
     var engineActivities: [EngineActivity]
+    /// Server-formatted weight size, for example "4.3GB".
+    var sizeLabel: String? = nil
+    /// Seconds until an unpinned model unloads from memory.
+    var ttlRemainingSeconds: Double? = nil
+    /// Load progress while loading, when the server has an estimate.
+    var loading: ModelLoadProgress? = nil
+}
+
+/// Server-estimated model load progress and time to ready.
+struct ModelLoadProgress: Equatable, Sendable {
+    var elapsedSeconds: Double?
+    var estimatedTotalSeconds: Double?
+    var remainingSeconds: Double?
 }
 
 /// What a model is doing right now, highest priority first.

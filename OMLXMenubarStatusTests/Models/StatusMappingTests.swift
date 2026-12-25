@@ -62,6 +62,52 @@ struct StatusMappingTests {
         #expect(activity.models.count == 1)
         #expect(activity.models.first?.phase == .idle)
         #expect(activity.models.first?.idleSeconds == 44455.94)
+        #expect(activity.models.first?.ttlRemainingSeconds == 240.5)
+        #expect(activity.models.first?.sizeLabel == "4.7GB")
+    }
+
+    @Test("Loading activity maps the server's load estimate")
+    func mapsLoadingActivity() throws {
+        let dto = try decodeFixture(ServerActivityDTO.self, Fixtures.activityLoading)
+        let model = ModelActivity(dto: try #require(dto.activeModels?.models?.first))
+        #expect(model.isLoading)
+        let loading = try #require(model.loading)
+        #expect(loading.elapsedSeconds == 12.5)
+        #expect(loading.estimatedTotalSeconds == 40.0)
+        #expect(loading.remainingSeconds == 27.5)
+        #expect(model.sizeLabel == "4.7GB")
+    }
+
+    @Test("Size label prefers the actual size, then the estimate")
+    func sizeLabelFallback() {
+        let both = ModelActivity(dto: ActiveModelDTO(
+            id: "m", estimatedSizeFormatted: "9.9TB", actualSizeFormatted: "4.7GB"
+        ))
+        #expect(both.sizeLabel == "4.7GB")
+
+        let estimatedOnly = ModelActivity(dto: ActiveModelDTO(
+            id: "m", estimatedSizeFormatted: "4.7GB"
+        ))
+        #expect(estimatedOnly.sizeLabel == "4.7GB")
+
+        #expect(ModelActivity(dto: ActiveModelDTO(id: "m")).sizeLabel == nil)
+    }
+
+    @Test("Load progress only maps while the model is loading")
+    func loadProgressGatedOnLoading() {
+        let loading = ModelActivity(dto: ActiveModelDTO(
+            id: "m",
+            isLoading: true,
+            loadingElapsedSeconds: 1,
+            loadingEstimatedSeconds: 10,
+            loadingRemainingSecondsEstimate: 9
+        ))
+        #expect(loading.loading?.elapsedSeconds == 1)
+
+        let idle = ModelActivity(dto: ActiveModelDTO(
+            id: "m", loadingElapsedSeconds: 1
+        ))
+        #expect(idle.loading == nil)
     }
 
     @Test(arguments: [

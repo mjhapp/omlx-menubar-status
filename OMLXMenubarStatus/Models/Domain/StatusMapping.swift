@@ -43,6 +43,17 @@ extension ModelActivity {
         prefill = dto.prefilling?.first.map(PrefillProgress.init(dto:))
         generation = dto.generating?.first.map(GenerationProgress.init(dto:))
         engineActivities = (dto.activities ?? []).map(EngineActivity.init(dto:))
+        // The server only fills the size and load fields it can estimate;
+        // prefer the actual size once the weights are on disk.
+        sizeLabel = dto.actualSizeFormatted ?? dto.estimatedSizeFormatted
+        ttlRemainingSeconds = dto.ttlRemainingSeconds
+        if isLoading {
+            loading = ModelLoadProgress(
+                elapsedSeconds: dto.loadingElapsedSeconds,
+                estimatedTotalSeconds: dto.loadingEstimatedSeconds,
+                remainingSeconds: dto.loadingRemainingSecondsEstimate
+            )
+        }
         phase = Self.computePhase(
             prefill: prefill,
             generation: generation,

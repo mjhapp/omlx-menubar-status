@@ -39,6 +39,22 @@ struct ServerActivityDTOTests {
         #expect(model.prefilling?.isEmpty == true)
         #expect(model.generating?.isEmpty == true)
         #expect(model.waiting?.isEmpty == true)
+        #expect(model.estimatedSizeFormatted == "4.7GB")
+        #expect(model.ttlRemainingSeconds == 240.5)
+    }
+
+    @Test("Decodes a loading model with sizes and a load estimate")
+    func decodesLoadingPayload() throws {
+        let dto = try decodeFixture(ServerActivityDTO.self, Fixtures.activityLoading)
+        let model = try #require(dto.activeModels?.models?.first)
+        #expect(model.isLoading == true)
+        #expect(model.loadingElapsedSeconds == 12.5)
+        #expect(model.loadingEstimatedSeconds == 40.0)
+        #expect(model.loadingRemainingSecondsEstimate == 27.5)
+        #expect(model.estimatedSize == 4_650_000_000)
+        #expect(model.actualSize == 4_650_000_000)
+        #expect(model.actualSizeFormatted == "4.7GB")
+        #expect(model.estimatedSizeFormatted == "4.7GB")
     }
 
     @Test("Decodes empty and bare payloads")
