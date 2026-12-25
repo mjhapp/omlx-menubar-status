@@ -49,9 +49,20 @@ struct ModelActivityRow: View {
                 }
             case .generating:
                 if let generation = model.generation {
-                    Text(generatingText(generation))
-                        .font(.caption)
-                        .foregroundStyle(generation.isStalled ? .orange : .secondary)
+                    // Token count on the leading edge, instantaneous rate at
+                    // the card's bottom-right corner.
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(generatingText(generation))
+                            .font(.caption)
+                            .foregroundStyle(generation.isStalled ? .orange : .secondary)
+                        Spacer(minLength: 8)
+                        if let rate = generation.tokensPerSecond {
+                            Text("\(StatusFormat.tokensPerSecond(rate)) tok/s")
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
             case .running:
                 if let activity = model.engineActivities.first {
@@ -140,14 +151,14 @@ struct ModelActivityRow: View {
         }
     }
 
-    /// "512 tokens · 41.0 tok/s", with a batch count when several requests
-    /// generate at once and a stall warning when tokens stop flowing.
+    /// "512 tokens ×3" with a batch count when several requests generate at
+    /// once and a stall warning when tokens stop flowing; the instantaneous
+    /// rate is rendered separately at the row's trailing edge.
     private func generatingText(_ generation: GenerationProgress) -> String {
         var text = "\(StatusFormat.tokens(generation.generatedTokens ?? 0)) tokens"
         if model.generatingCount > 1 {
             text += " ×\(model.generatingCount)"
         }
-        text += rateSuffix(generation.tokensPerSecond)
         if generation.isStalled, let age = generation.lastActivityAgeSeconds {
             text += " · stalled \(StatusFormat.duration(age))"
         }

@@ -157,6 +157,28 @@ enum Fixtures {
     }
     """#
 
+    /// Two generating rows on one model plus one on another, for the
+    /// summed live generation rate.
+    static let activityBatchRates = #"""
+    {
+      "active_models": {
+        "models": [
+          {
+            "id": "Qwen3-8B-4bit",
+            "generating": [
+              {"request_id": "g1", "tokens_per_second": 41.0},
+              {"request_id": "g2", "tokens_per_second": 23.5}
+            ]
+          },
+          {
+            "id": "Embedder",
+            "generating": [{"request_id": "g3", "tokens_per_second": 12.25}]
+          }
+        ]
+      }
+    }
+    """#
+
     static let activityIdle = #"""
     {
       "active_models": {

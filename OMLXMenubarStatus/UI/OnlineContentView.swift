@@ -8,6 +8,7 @@ struct OnlineContentView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            rateBanner
             statsSection
             if let memory = monitor.snapshot?.activity?.memory
                 ?? monitor.snapshot?.stats?.memory
@@ -18,6 +19,32 @@ struct OnlineContentView: View {
                 modelsSection(models)
             }
         }
+    }
+
+    // MARK: - Live rate
+
+    /// Prominent live readout above the scope picker: the summed
+    /// instantaneous token rate across all generating requests.
+    private var rateBanner: some View {
+        let rate = monitor.snapshot?.activity?.liveGenerationRate
+        return HStack(spacing: 8) {
+            Image(systemName: rate == nil ? "bolt" : "bolt.fill")
+                .foregroundStyle(rate == nil ? Color.secondary : .green)
+                .accessibilityHidden(true)
+            Text(rate.map { "\(StatusFormat.tokensPerSecond($0)) tok/s" } ?? Self.dash)
+                .font(.title2.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(rate == nil ? Color.secondary : .primary)
+            Spacer(minLength: 8)
+            Text(rate == nil ? "idle" : "generating")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            rate.map { "Live generation rate \(StatusFormat.tokensPerSecond($0)) tokens per second" }
+                ?? "Not generating"
+        )
     }
 
     // MARK: - Stats

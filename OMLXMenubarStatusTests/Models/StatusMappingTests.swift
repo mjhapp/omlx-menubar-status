@@ -93,6 +93,21 @@ struct StatusMappingTests {
         #expect(model.sizeLabel == "4.7GB")
     }
 
+    @Test("Live generation rate sums every generating row across models")
+    func liveGenerationRateSumsAllRows() throws {
+        let dto = try decodeFixture(ServerActivityDTO.self, Fixtures.activityBatchRates)
+        let activity = ServerActivity(dto: dto)
+        // 41.0 + 23.5 on the first model, 12.25 on the second. The displayed
+        // per-model row keeps only the leading entry; the sum covers all.
+        #expect(activity.liveGenerationRate == 76.75)
+    }
+
+    @Test("Idle activity reports no live rate")
+    func liveGenerationRateNilWhenIdle() throws {
+        let dto = try decodeFixture(ServerActivityDTO.self, Fixtures.activityIdle)
+        #expect(ServerActivity(dto: dto).liveGenerationRate == nil)
+    }
+
     @Test("Batch counts, longest wait, and stalls map through")
     func batchCountAndStallMapping() {
         let stalled = GeneratingRequestDTO(

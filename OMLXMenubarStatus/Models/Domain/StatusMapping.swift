@@ -42,6 +42,10 @@ extension ServerActivity {
         totalActiveRequests = dto.activeModels?.totalActiveRequests
         totalWaitingRequests = dto.activeModels?.totalWaitingRequests
         memory = dto.activeModels.flatMap { MemoryUsage(activeModels: $0) }
+        let rates = (dto.activeModels?.models ?? [])
+            .flatMap { $0.generating ?? [] }
+            .compactMap(\.tokensPerSecond)
+        liveGenerationRate = rates.isEmpty ? nil : rates.reduce(0, +)
     }
 }
 

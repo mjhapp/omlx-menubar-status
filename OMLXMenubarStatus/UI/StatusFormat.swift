@@ -8,10 +8,32 @@ enum StatusFormat {
         value.formatted(.number.precision(.fractionLength(1)))
     }
 
-    /// Grouped token / request count, e.g. "1,234,567".
+    /// Token / request count: grouped below the compact threshold, then
+    /// abbreviated with two decimals — "99,999", "123.46K", "1.23M",
+    /// "2.50B".
     static func tokens(_ count: Int) -> String {
-        count.formatted(.number)
+        guard abs(count) >= Self.compactThreshold else {
+            return count.formatted(.number)
+        }
+        let sign = count < 0 ? "-" : ""
+        let magnitude = Double(abs(count))
+        let scale: Double
+        let suffix: String
+        switch magnitude {
+        case 1_000_000_000...:
+            (scale, suffix) = (1_000_000_000, "B")
+        case 1_000_000...:
+            (scale, suffix) = (1_000_000, "M")
+        default:
+            (scale, suffix) = (1_000, "K")
+        }
+        let scaled = (magnitude / scale)
+            .formatted(.number.precision(.fractionLength(2)))
+        return sign + scaled + suffix
     }
+
+    /// Counts at or above this switch from grouped digits to K/M/B.
+    static let compactThreshold = 100_000
 
     /// Percentage with one decimal, e.g. "41.5%".
     static func percent(_ value: Double) -> String {

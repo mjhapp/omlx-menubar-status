@@ -49,6 +49,10 @@ struct ServerActivity: Equatable, Sendable {
     var totalActiveRequests: Int?
     var totalWaitingRequests: Int?
     var memory: MemoryUsage?
+    /// Sum of the instantaneous token rates across every generating request,
+    /// nil when nothing generates. Computed while mapping so it covers all
+    /// batch rows, not just the leading row each model keeps for display.
+    var liveGenerationRate: Double? = nil
 }
 
 struct ModelActivity: Equatable, Sendable, Identifiable {
