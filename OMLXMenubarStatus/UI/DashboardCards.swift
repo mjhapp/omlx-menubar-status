@@ -132,6 +132,158 @@ struct ThroughputCard: View {
     }
 }
 
+// MARK: - Model memory
+
+/// Model-memory usage with the server's soft/hard pressure thresholds
+/// marked on the bar.
+struct MemoryCard: View {
+    let memory: MemoryUsage
+    let metrics: MemoryBarMetrics
+
+    var body: some View {
+        MetricCard(title: "Model Memory", badge: badge) {
+            VStack(alignment: .leading, spacing: DashboardTheme.spaceXXS + 2) {
+                if let usage {
+                    Text("\(StatusFormat.bytes(usage.used)) of \(StatusFormat.bytes(usage.total))")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel(
+                            "Memory used \(StatusFormat.bytes(usage.used)) of \(StatusFormat.bytes(usage.total))"
+                        )
+                    ThresholdBar(
+                        fraction: usage.fraction,
+                        tint: Self.pressureTint(memory.pressureLevel),
+                        softFraction: metrics.softFraction,
+                        hardFraction: metrics.hardFraction
+                    )
+                    .accessibilityLabel("Model memory used")
+                } else if let pressure = memory.pressureLevel {
+                    Text(pressure)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if let soft = memory.softBytes {
+                    CardMetricRow(label: "Soft limit", value: StatusFormat.bytes(soft))
+                }
+                if let hard = memory.hardBytes {
+                    CardMetricRow(label: "Hard limit", value: StatusFormat.bytes(hard))
+                }
+            }
+        }
+    }
+
+    private var usage: (used: Int, total: Int, fraction: Double)? {
+        guard let used = memory.usedBytes,
+              let total = memory.maxBytes,
+              total > 0
+        else { return nil }
+        return (used, total, min(1, Double(used) / Double(total)))
+    }
+
+    private var badge: String? {
+        guard let usage else { return memory.pressureLevel }
+        return StatusFormat.percent(
+            Double(usage.used) / Double(usage.total) * 100
+        )
+    }
+
+    /// Server pressure levels other than "ok" tint the usage bar.
+    private static func pressureTint(_ level: String?) -> Color? {
+        switch level {
+        case nil, "ok": nil
+        case "critical", "hard": .red
+        default: .orange
+        }
+    }
+}
+
+/// Linear usage bar with optional soft/hard threshold tick marks.
+private struct ThresholdBar: View {
+    let fraction: Double
+    let tint: Color?
+    let softFraction: Double?
+    let hardFraction: Double?
+
+    var body: some View {
+        ProgressView(value: fraction)
+            .progressViewStyle(.linear)
+            .controlSize(.mini)
+            .tint(tint)
+            .overlay(alignment: .center) {
+                GeometryReader { geometry in
+                    if let softFraction {
+                        tick(at: softFraction, in: geometry.size)
+                    }
+                    if let hardFraction {
+                        tick(at: hardFraction, in: geometry.size)
+                    }
+                }
+                .allowsHitTesting(false)
+            }
+    }
+
+    private func tick(at fraction: Double, in size: CGSize) -> some View {
+        Rectangle()
+            .fill(.primary.opacity(0.7))
+            .frame(width: 1.5)
+            .position(
+                x: min(size.width, max(0, size.width * fraction)),
+                y: size.height / 2
+            )
+    }
+}
+
+// MARK: - KV cache
+
+/// SSD prefix-cache footprint: hit-rate badge, size against its budget,
+/// cached tokens, and file count.
+struct CacheCard: View {
+    let cacheEfficiency: Double?
+    let cache: SSDCacheUsage
+    let metrics: CacheBarMetrics
+    let cachedTokens: Int?
+
+    var body: some View {
+        MetricCard(title: "KV Cache", badge: badge) {
+            VStack(alignment: .leading, spacing: DashboardTheme.spaceXXS + 2) {
+                if cache.isUnavailable {
+                    CardMetricRow(label: "SSD cache", value: "unavailable")
+                } else {
+                    if let cachedTokens {
+                        CardHeadlineMetric(
+                            label: "Cached tokens",
+                            value: StatusFormat.tokens(cachedTokens)
+                        )
+                    }
+                    CardMetricRow(label: "Cache size", value: sizeText)
+                    if let fill = metrics.fillFraction {
+                        ProgressView(value: fill)
+                            .progressViewStyle(.linear)
+                            .controlSize(.mini)
+                            .tint(.green)
+                            .accessibilityLabel("Cache budget used")
+                    }
+                    if let files = cache.totalFiles {
+                        CardMetricRow(label: "Cache files", value: StatusFormat.tokens(files))
+                    }
+                }
+            }
+        }
+    }
+
+    private var badge: String? {
+        if cache.isUnavailable { return "Unavailable" }
+        return cacheEfficiency.map { "\(StatusFormat.percent($0)) hit" }
+    }
+
+    private var sizeText: String {
+        let size = cache.totalBytes.map(StatusFormat.bytes) ?? "—"
+        guard let budget = cache.diskMaxBytes, budget > 0 else { return size }
+        return "\(size) of \(StatusFormat.bytes(budget))"
+    }
+}
+
 #if DEBUG
 #Preview("Activity + throughput cards") {
     HStack(spacing: DashboardTheme.spaceXS) {

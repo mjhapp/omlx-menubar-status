@@ -25,19 +25,40 @@ struct OnlineContentView: View {
 
     // MARK: - Stats
 
+    private static let cardColumns = [
+        GridItem(.flexible(), spacing: DashboardTheme.spaceXS),
+        GridItem(.flexible(), spacing: DashboardTheme.spaceXS),
+    ]
+
     private var statsSection: some View {
         let stats = monitor.snapshot?.stats
         let dash = Self.dash
-        return VStack(alignment: .leading, spacing: 6) {
-            statRow("Requests", stats?.totalRequests.map(StatusFormat.tokens) ?? dash)
-            statRow(
-                "Tokens served",
-                stats?.tokensServed.map(StatusFormat.tokens) ?? dash
-            )
-            statRow(
-                "Prompt / completion",
-                Self.tokenPair(stats?.promptTokens, completion: stats?.completionTokens)
-            )
+        return VStack(alignment: .leading, spacing: DashboardTheme.spaceXS) {
+            LazyVGrid(columns: Self.cardColumns, spacing: DashboardTheme.spaceXS) {
+                ActivityCard(
+                    requests: stats?.totalRequests.map(StatusFormat.tokens) ?? dash,
+                    tokensServed: stats?.tokensServed.map(StatusFormat.tokens) ?? dash,
+                    promptCompletion: Self.tokenPair(
+                        stats?.promptTokens, completion: stats?.completionTokens
+                    ),
+                    activeWaiting: Self.queueText(
+                        active: monitor.snapshot?.activity?.totalActiveRequests
+                            ?? stats?.totalActiveRequests,
+                        waiting: monitor.snapshot?.activity?.totalWaitingRequests
+                            ?? stats?.totalWaitingRequests
+                    ),
+                    uptimeBadge: stats?.uptimeSeconds.map(StatusFormat.duration)
+                )
+                ThroughputCard(
+                    averagePrefill: stats?.averagePrefillTokensPerSecond
+                        .map { "\(StatusFormat.tokensPerSecond($0)) tok/s" } ?? dash,
+                    averageGeneration: stats?.averageGenerationTokensPerSecond
+                        .map { "\(StatusFormat.tokensPerSecond($0)) tok/s" } ?? dash,
+                    uptime: stats?.uptimeSeconds.map(StatusFormat.duration) ?? dash,
+                    engineState: "Ready"
+                )
+            }
+            // Cache numbers stay flat rows until the KV Cache card lands.
             statRow("Cached tokens", stats?.cachedTokens.map(StatusFormat.tokens) ?? dash)
             statRow(
                 "Cache efficiency",
@@ -56,26 +77,6 @@ struct OnlineContentView: View {
                     statRow("Cache files", cache.totalFiles.map(StatusFormat.tokens) ?? dash)
                 }
             }
-            statRow(
-                "Avg prefill",
-                stats?.averagePrefillTokensPerSecond
-                    .map { "\(StatusFormat.tokensPerSecond($0)) tok/s" } ?? dash
-            )
-            statRow(
-                "Avg generation",
-                stats?.averageGenerationTokensPerSecond
-                    .map { "\(StatusFormat.tokensPerSecond($0)) tok/s" } ?? dash
-            )
-            statRow("Uptime", stats?.uptimeSeconds.map(StatusFormat.duration) ?? dash)
-            statRow(
-                "Active / waiting",
-                Self.queueText(
-                    active: monitor.snapshot?.activity?.totalActiveRequests
-                        ?? stats?.totalActiveRequests,
-                    waiting: monitor.snapshot?.activity?.totalWaitingRequests
-                        ?? stats?.totalWaitingRequests
-                )
-            )
         }
     }
 
