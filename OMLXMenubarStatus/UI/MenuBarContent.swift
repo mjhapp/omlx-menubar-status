@@ -1,11 +1,16 @@
 import SwiftUI
 
 /// The window shown when the menubar item is clicked. Renders monitor
-/// state only; every decision lives in `MenuBarStatus` or the monitor.
+/// state only; every decision lives in `MenuBarStatus`, `StatusPill`, or
+/// the monitor.
 struct MenuBarContent: View {
     let monitor: StatusMonitor
     /// Invoked by the Settings button; provided by the app composition root.
     let onOpenSettings: () -> Void
+
+    /// Server selection for the picker. One server today; Phase 2 feeds it
+    /// the persisted selection across the fleet.
+    @State private var selectedServerID: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -15,11 +20,11 @@ struct MenuBarContent: View {
             // ambient height to fill and collapses to zero, hiding the
             // metrics. The window sizes to its content instead.
             content
-                .padding(12)
+                .padding(DashboardTheme.spaceS)
             Divider()
             footer
         }
-        .frame(width: 320)
+        .frame(width: 380)
     }
 
     // MARK: - Header
@@ -29,6 +34,10 @@ struct MenuBarContent: View {
             phase: monitor.connectionPhase,
             snapshot: monitor.snapshot
         )
+    }
+
+    private var pill: StatusPill {
+        StatusPill.make(phase: monitor.connectionPhase, snapshot: monitor.snapshot)
     }
 
     private var headline: String {
@@ -41,24 +50,79 @@ struct MenuBarContent: View {
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
-            Image(systemName: status.systemImage)
-                .foregroundStyle(status.toneColor)
-                .accessibilityHidden(true)
-            Text(headline)
-                .font(.headline)
-            Spacer()
-            if let updatedAt = monitor.snapshot?.updatedAt {
-                Text(updatedAt, format: .relative(presentation: .named))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel(
-                        "Updated \(updatedAt, format: .relative(presentation: .named))"
-                    )
+        VStack(alignment: .leading, spacing: DashboardTheme.spaceXS) {
+            HStack(spacing: DashboardTheme.spaceXS + 2) {
+                DashboardTheme.iconBadge(status.systemImage, tint: status.toneColor)
+                Text(headline)
+                    .font(.headline)
+                StatusPillBadge(pill: pill)
+                Spacer(minLength: 8)
+                if let updatedAt = monitor.snapshot?.updatedAt {
+                    Text(updatedAt, format: .relative(presentation: .named))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(
+                            "Updated \(updatedAt, format: .relative(presentation: .named))"
+                        )
+                }
+            }
+            if !fleet.isEmpty || monitor.connectionPhase == .online {
+                HStack(spacing: DashboardTheme.spaceXS) {
+                    serverPicker
+                    Spacer(minLength: 8)
+                    if monitor.connectionPhase == .online {
+                        scopePicker
+                    }
+                }
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, DashboardTheme.spaceS)
         .padding(.vertical, 10)
+    }
+
+    // MARK: - Server picker
+
+    private var fleet: [ServerFleetEntry] {
+        ServerFleet.entries(
+            endpointURL: monitor.endpointURL,
+            phase: monitor.connectionPhase,
+            liveGenerationRate: monitor.snapshot?.activity?.liveGenerationRate
+        )
+    }
+
+    /// Menu picker over the fleet. Disabled while only one server exists —
+    /// Phase 2 unlocks it as the list grows.
+    private var serverPicker: some View {
+        let entries = fleet
+        return Picker("Server", selection: Binding(
+            get: { selectedServerID ?? entries.first?.id ?? "" },
+            set: { selectedServerID = $0 }
+        )) {
+            ForEach(entries) { entry in
+                Text(entry.displayName).tag(entry.id)
+            }
+        }
+        .pickerStyle(.menu)
+        .controlSize(.small)
+        .labelsHidden()
+        .disabled(entries.count <= 1)
+        .accessibilityLabel("Server")
+    }
+
+    /// Session vs. all-time counters; switching re-polls immediately.
+    private var scopePicker: some View {
+        Picker("Stats scope", selection: Binding(
+            get: { monitor.statsScope },
+            set: { monitor.setStatsScope($0) }
+        )) {
+            ForEach(StatsScope.allCases) { scope in
+                Text(scope.displayName).tag(scope)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
+        .fixedSize()
     }
 
     // MARK: - Content

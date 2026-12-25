@@ -8,7 +8,6 @@ struct OnlineContentView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            rateBanner
             statsSection
             if let memory = monitor.snapshot?.activity?.memory
                 ?? monitor.snapshot?.stats?.memory
@@ -24,39 +23,12 @@ struct OnlineContentView: View {
         }
     }
 
-    // MARK: - Live rate
-
-    /// Prominent live readout above the scope picker: the summed
-    /// instantaneous token rate across all generating requests.
-    private var rateBanner: some View {
-        let rate = monitor.snapshot?.activity?.liveGenerationRate
-        return HStack(spacing: 8) {
-            Image(systemName: rate == nil ? "bolt" : "bolt.fill")
-                .foregroundStyle(rate == nil ? Color.secondary : .green)
-                .accessibilityHidden(true)
-            Text(rate.map { "\(StatusFormat.tokensPerSecond($0)) tok/s" } ?? Self.dash)
-                .font(.title2.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(rate == nil ? Color.secondary : .primary)
-            Spacer(minLength: 8)
-            Text(rate == nil ? "idle" : "generating")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            rate.map { "Live generation rate \(StatusFormat.tokensPerSecond($0)) tokens per second" }
-                ?? "Not generating"
-        )
-    }
-
     // MARK: - Stats
 
     private var statsSection: some View {
         let stats = monitor.snapshot?.stats
         let dash = Self.dash
         return VStack(alignment: .leading, spacing: 6) {
-            scopePicker
             statRow("Requests", stats?.totalRequests.map(StatusFormat.tokens) ?? dash)
             statRow(
                 "Tokens served",
@@ -105,21 +77,6 @@ struct OnlineContentView: View {
                 )
             )
         }
-    }
-
-    /// Session vs. all-time counters; switching re-polls immediately.
-    private var scopePicker: some View {
-        Picker("Stats scope", selection: Binding(
-            get: { monitor.statsScope },
-            set: { monitor.setStatsScope($0) }
-        )) {
-            ForEach(StatsScope.allCases) { scope in
-                Text(scope.displayName).tag(scope)
-            }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .controlSize(.small)
     }
 
     private static func tokenPair(_ prompt: Int?, completion: Int?) -> String {
@@ -235,7 +192,7 @@ struct OnlineContentView: View {
 #Preview("Online content") {
     OnlineContentView(monitor: PreviewMonitors.busy)
         .padding(12)
-        .frame(width: 320)
+        .frame(width: 380)
         .preferredColorScheme(.dark)
 }
 #endif

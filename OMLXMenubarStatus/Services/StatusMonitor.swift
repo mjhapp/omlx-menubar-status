@@ -27,6 +27,8 @@ final class StatusMonitor {
     private(set) var statsScope: StatsScope = .session
     /// Static server hardware description, fetched once per restart.
     private(set) var deviceInfo: DeviceInfo?
+    /// Endpoint currently polled, feeding the server picker and fleet.
+    private(set) var endpointURL: URL?
 
     private let apiKeyStore: any APIKeyStore
     private let configurationStore: any ServerConfigurationStore
@@ -64,6 +66,7 @@ final class StatusMonitor {
         snapshot = initialState?.snapshot
         connectionPhase = initialState?.phase ?? .notConfigured
         deviceInfo = initialDeviceInfo
+        endpointURL = configurationStore.endpointURL
     }
 
     /// Re-reads configuration and restarts both polling loops. Call after
@@ -71,9 +74,11 @@ final class StatusMonitor {
     func restart() {
         stop()
         guard let endpoint = configurationStore.endpointURL else {
+            endpointURL = nil
             connectionPhase = .notConfigured
             return
         }
+        endpointURL = endpoint
 
         let api: any OMLXAdminAPI
         do {
