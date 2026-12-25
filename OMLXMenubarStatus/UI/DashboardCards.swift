@@ -2,19 +2,23 @@ import SwiftUI
 
 /// Bordered card used across the dashboard: uppercase title, optional
 /// trailing pill badge, and a content slot. Content-only — every value is
-/// handed in as display text.
+/// handed in as display text. Cards stretch to fill their grid row so
+/// paired cards always share a height.
 struct MetricCard<Content: View>: View {
     let title: String
     var badge: String?
+    var badgeTint: Color?
     @ViewBuilder let content: () -> Content
 
     init(
         title: String,
         badge: String? = nil,
+        badgeTint: Color? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.title = title
         self.badge = badge
+        self.badgeTint = badgeTint
         self.content = content
     }
 
@@ -27,25 +31,18 @@ struct MetricCard<Content: View>: View {
                 if let badge {
                     Text(badge)
                         .font(.caption2.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(badgeTint ?? .secondary)
                         .monospacedDigit()
                         .padding(.horizontal, 6)
                         .padding(.vertical, 1)
-                        .background(.quaternary.opacity(0.5), in: Capsule())
+                        .background((badgeTint ?? Color.secondary).opacity(0.15), in: Capsule())
                 }
             }
             content()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(DashboardTheme.cardPadding)
-        .background(
-            RoundedRectangle(cornerRadius: DashboardTheme.cornerLarge)
-                .fill(.quaternary.opacity(0.25))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DashboardTheme.cornerLarge)
-                .strokeBorder(.quaternary, lineWidth: 1)
-        )
+        .cardSurface()
     }
 }
 
@@ -53,6 +50,7 @@ struct MetricCard<Content: View>: View {
 struct CardMetricRow: View {
     let label: String
     let value: String
+    var valueTint: Color?
 
     var body: some View {
         HStack(spacing: 8) {
@@ -63,6 +61,7 @@ struct CardMetricRow: View {
             Text(value)
                 .font(.caption)
                 .monospacedDigit()
+                .foregroundStyle(valueTint ?? .primary)
         }
         .accessibilityElement(children: .combine)
     }
@@ -102,6 +101,7 @@ struct ActivityCard: View {
             VStack(alignment: .leading, spacing: DashboardTheme.spaceXXS + 2) {
                 CardHeadlineMetric(label: "Requests", value: requests)
                 CardHeadlineMetric(label: "Tokens served", value: tokensServed)
+                Divider()
                 CardMetricRow(label: "Prompt / comp.", value: promptCompletion)
                 CardMetricRow(label: "Active / waiting", value: activeWaiting)
             }
@@ -123,9 +123,14 @@ struct ThroughputCard: View {
             VStack(alignment: .leading, spacing: DashboardTheme.spaceXXS + 2) {
                 CardHeadlineMetric(label: "Avg prefill", value: averagePrefill)
                 CardHeadlineMetric(label: "Avg generation", value: averageGeneration)
+                Divider()
                 CardMetricRow(label: "Uptime", value: uptime)
                 if let engineState {
-                    CardMetricRow(label: "Engine state", value: engineState)
+                    CardMetricRow(
+                        label: "Engine state",
+                        value: engineState,
+                        valueTint: .green
+                    )
                 }
             }
         }
@@ -141,7 +146,7 @@ struct MemoryCard: View {
     let metrics: MemoryBarMetrics
 
     var body: some View {
-        MetricCard(title: "Model Memory", badge: badge) {
+        MetricCard(title: "Model Memory", badge: badge, badgeTint: badgeTint) {
             VStack(alignment: .leading, spacing: DashboardTheme.spaceXXS + 2) {
                 if let usage {
                     Text("\(StatusFormat.bytes(usage.used)) of \(StatusFormat.bytes(usage.total))")
@@ -158,6 +163,7 @@ struct MemoryCard: View {
                         hardFraction: metrics.hardFraction
                     )
                     .accessibilityLabel("Model memory used")
+                    Divider()
                 } else if let pressure = memory.pressureLevel {
                     Text(pressure)
                         .font(.caption)
@@ -186,6 +192,16 @@ struct MemoryCard: View {
         return StatusFormat.percent(
             Double(usage.used) / Double(usage.total) * 100
         )
+    }
+
+    /// The percent badge matches the pressure tint: green while healthy,
+    /// orange when elevated, red at critical.
+    private var badgeTint: Color? {
+        switch memory.pressureLevel {
+        case "critical", "hard": .red
+        case "soft", "warn", "warning": .orange
+        default: .green
+        }
     }
 
     /// Server pressure levels other than "ok" tint the usage bar.
@@ -245,7 +261,7 @@ struct CacheCard: View {
     let cachedTokens: Int?
 
     var body: some View {
-        MetricCard(title: "KV Cache", badge: badge) {
+        MetricCard(title: "KV Cache", badge: badge, badgeTint: .green) {
             VStack(alignment: .leading, spacing: DashboardTheme.spaceXXS + 2) {
                 if cache.isUnavailable {
                     CardMetricRow(label: "SSD cache", value: "unavailable")
@@ -255,6 +271,7 @@ struct CacheCard: View {
                             label: "Cached tokens",
                             value: StatusFormat.tokens(cachedTokens)
                         )
+                        Divider()
                     }
                     CardMetricRow(label: "Cache size", value: sizeText)
                     if let fill = metrics.fillFraction {

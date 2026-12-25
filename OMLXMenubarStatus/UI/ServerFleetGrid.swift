@@ -49,15 +49,8 @@ private struct ServerFleetCard: View {
         }
         .padding(.horizontal, DashboardTheme.spaceXS)
         .padding(.vertical, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: DashboardTheme.cornerSmall)
-                .fill(.quaternary.opacity(0.25))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DashboardTheme.cornerSmall)
-                .strokeBorder(.quaternary, lineWidth: 1)
-        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .cardSurface(cornerRadius: DashboardTheme.cornerSmall)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilitySummary)
     }

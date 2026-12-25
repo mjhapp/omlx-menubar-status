@@ -42,3 +42,30 @@ enum DashboardTheme {
             .accessibilityHidden(true)
     }
 }
+
+/// Dashboard card surface: a light interior that stands out from the
+/// window's grey vibrancy in both appearances — white in light mode, an
+/// elevated near-black in dark mode. The hairline border keeps the edge
+/// readable in light mode.
+private struct CardSurface: ViewModifier {
+    let cornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .fill(Color(nsColor: .textBackgroundColor))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .strokeBorder(.quaternary, lineWidth: 1)
+            )
+    }
+}
+
+extension View {
+    /// Applies the shared dashboard card surface.
+    func cardSurface(cornerRadius: CGFloat = DashboardTheme.cornerLarge) -> some View {
+        modifier(CardSurface(cornerRadius: cornerRadius))
+    }
+}

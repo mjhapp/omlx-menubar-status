@@ -32,14 +32,7 @@ struct ModelActivityRow: View {
             detail
         }
         .padding(DashboardTheme.spaceXS)
-        .background(
-            RoundedRectangle(cornerRadius: DashboardTheme.cornerLarge)
-                .fill(.quaternary.opacity(0.25))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DashboardTheme.cornerLarge)
-                .strokeBorder(.quaternary, lineWidth: 1)
-        )
+        .cardSurface()
         .accessibilityElement(children: .combine)
     }
 
