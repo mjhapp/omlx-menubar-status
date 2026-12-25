@@ -9,8 +9,6 @@ enum DashboardTheme {
     static let spaceXXS: CGFloat = 4
     static let spaceXS: CGFloat = 8
     static let spaceS: CGFloat = 12
-    static let spaceM: CGFloat = 16
-    static let spaceL: CGFloat = 24
 
     // MARK: - Radii
 
