@@ -251,17 +251,19 @@ struct MemoryCard: View {
     let metrics: MemoryBarMetrics
 
     var body: some View {
-        MetricCard(title: "Model Memory", badge: badge, badgeTint: badgeTint) {
+        MetricCard(
+            title: "Model Memory",
+            badge: badge,
+            badgeTint: Self.pressureTint(memory.pressureLevel),
+            badgeStyle: .plain
+        ) {
             VStack(alignment: .leading, spacing: DashboardTheme.spaceXXS + 2) {
                 if let usage {
-                    Text("\(StatusFormat.bytes(usage.used)) of \(StatusFormat.bytes(usage.total))")
-                        .font(.caption)
-                        .monospacedDigit()
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel(
-                            "Memory used \(StatusFormat.bytes(usage.used)) of \(StatusFormat.bytes(usage.total))"
-                        )
-                    ThresholdBar(
+                    CardFigurePair(
+                        value: StatusFormat.bytes(usage.used),
+                        caption: "of \(StatusFormat.bytes(usage.total))"
+                    )
+                    TrackBar(
                         fraction: usage.fraction,
                         tint: Self.pressureTint(memory.pressureLevel),
                         softFraction: metrics.softFraction,
@@ -300,59 +302,14 @@ struct MemoryCard: View {
         )
     }
 
-    /// The percent badge matches the pressure tone: blue while healthy,
-    /// orange when elevated, red at critical.
-    private var badgeTint: Color? {
-        switch memory.pressureLevel {
+    /// Rust while healthy, warming to orange/red as server pressure
+    /// rises — used for both the percent text and the bar fill.
+    private static func pressureTint(_ level: String?) -> Color {
+        switch level {
         case "critical", "hard": .red
         case "soft", "warn", "warning": .orange
-        default: .blue
+        default: DashboardTheme.memoryAccent
         }
-    }
-
-    /// Server pressure levels other than "ok" tint the usage bar.
-    private static func pressureTint(_ level: String?) -> Color? {
-        switch level {
-        case nil, "ok": nil
-        case "critical", "hard": .red
-        default: .orange
-        }
-    }
-}
-
-/// Linear usage bar with optional soft/hard threshold tick marks.
-private struct ThresholdBar: View {
-    let fraction: Double
-    let tint: Color?
-    let softFraction: Double?
-    let hardFraction: Double?
-
-    var body: some View {
-        ProgressView(value: fraction)
-            .progressViewStyle(.linear)
-            .controlSize(.mini)
-            .tint(tint)
-            .overlay(alignment: .center) {
-                GeometryReader { geometry in
-                    if let softFraction {
-                        tick(at: softFraction, in: geometry.size)
-                    }
-                    if let hardFraction {
-                        tick(at: hardFraction, in: geometry.size)
-                    }
-                }
-                .allowsHitTesting(false)
-            }
-    }
-
-    private func tick(at fraction: Double, in size: CGSize) -> some View {
-        Rectangle()
-            .fill(.primary.opacity(0.7))
-            .frame(width: 1.5)
-            .position(
-                x: min(size.width, max(0, size.width * fraction)),
-                y: size.height / 2
-            )
     }
 }
 
@@ -367,27 +324,34 @@ struct CacheCard: View {
     let cachedTokens: Int?
 
     var body: some View {
-        MetricCard(title: "KV Cache", badge: badge, badgeTint: .green) {
+        MetricCard(
+            title: "KV Cache",
+            badge: badge,
+            badgeTint: DashboardTheme.cacheGreen,
+            badgeStyle: cache.isUnavailable ? .soft : .solid,
+            badgeContainer: DashboardTheme.cacheContainer
+        ) {
             VStack(alignment: .leading, spacing: DashboardTheme.spaceXXS + 2) {
                 if cache.isUnavailable {
                     CardMetricRow(label: "SSD cache", value: "unavailable")
+                    Spacer(minLength: 0)
                 } else {
-                    if let cachedTokens {
-                        CardHeadlineMetric(
-                            label: "Cached tokens",
-                            value: StatusFormat.tokens(cachedTokens)
-                        )
-                    }
+                    CardFigurePair(
+                        value: cache.totalBytes.map(StatusFormat.bytes) ?? "—",
+                        caption: budgetCaption
+                    )
                     if let fill = metrics.fillFraction {
-                        ProgressView(value: fill)
-                            .progressViewStyle(.linear)
-                            .controlSize(.mini)
-                            .tint(.green)
+                        TrackBar(fraction: fill, tint: DashboardTheme.cacheGreen)
                             .accessibilityLabel("Cache budget used")
                     }
                     Spacer(minLength: 0)
                     Divider()
-                    CardMetricRow(label: "Cache size", value: sizeText)
+                    if let cachedTokens {
+                        CardMetricRow(
+                            label: "Cached tokens",
+                            value: StatusFormat.tokens(cachedTokens)
+                        )
+                    }
                     if let files = cache.totalFiles {
                         CardMetricRow(label: "Cache files", value: StatusFormat.tokens(files))
                     }
@@ -401,10 +365,9 @@ struct CacheCard: View {
         return cacheEfficiency.map { "\(StatusFormat.percent($0)) hit" }
     }
 
-    private var sizeText: String {
-        let size = cache.totalBytes.map(StatusFormat.bytes) ?? "—"
-        guard let budget = cache.diskMaxBytes, budget > 0 else { return size }
-        return "\(size) of \(StatusFormat.bytes(budget))"
+    private var budgetCaption: String? {
+        guard let budget = cache.diskMaxBytes, budget > 0 else { return nil }
+        return "of \(StatusFormat.bytes(budget))"
     }
 }
 
@@ -431,46 +394,30 @@ struct CacheCard: View {
 }
 
 #Preview("Memory + cache cards") {
-    HStack(spacing: DashboardTheme.spaceXS) {
-        MemoryCard(
-            memory: MemoryUsage(
-                usedBytes: 29_980_000_000,
-                maxBytes: 51_570_000_000,
-                pressureLevel: "ok",
-                softBytes: 46_400_000_000,
-                hardBytes: 49_000_000_000
-            ),
-            metrics: MemoryBarMetrics(
-                memory: MemoryUsage(
-                    usedBytes: 29_980_000_000,
-                    maxBytes: 51_570_000_000,
-                    pressureLevel: "ok",
-                    softBytes: 46_400_000_000,
-                    hardBytes: 49_000_000_000
-                )
-            )
-        )
+    let memory = MemoryUsage(
+        usedBytes: 29_980_000_000,
+        maxBytes: 51_570_000_000,
+        pressureLevel: "ok",
+        softBytes: 46_400_000_000,
+        hardBytes: 48_990_000_000
+    )
+    let cache = SSDCacheUsage(
+        totalBytes: 203_840_000_000,
+        totalFiles: 2_782,
+        diskMaxBytes: 289_690_000_000,
+        isUnavailable: false
+    )
+    return HStack(spacing: DashboardTheme.spaceXS) {
+        MemoryCard(memory: memory, metrics: MemoryBarMetrics(memory: memory))
         CacheCard(
             cacheEfficiency: 97.7,
-            cache: SSDCacheUsage(
-                totalBytes: 13_314_398_617,
-                totalFiles: 312,
-                diskMaxBytes: 53_687_091_200,
-                isUnavailable: false
-            ),
-            metrics: CacheBarMetrics(
-                cache: SSDCacheUsage(
-                    totalBytes: 13_314_398_617,
-                    totalFiles: 312,
-                    diskMaxBytes: 53_687_091_200,
-                    isUnavailable: false
-                )
-            ),
-            cachedTokens: 512_345
+            cache: cache,
+            metrics: CacheBarMetrics(cache: cache),
+            cachedTokens: 220_210_000
         )
     }
     .padding()
     .frame(width: 456)
-    .preferredColorScheme(.dark)
+    .preferredColorScheme(.light)
 }
 #endif
