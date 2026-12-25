@@ -5,15 +5,17 @@ struct ModelActivityRow: View {
     let model: ModelActivity
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: DashboardTheme.spaceXXS + 2) {
             HStack(spacing: 6) {
                 Image(systemName: model.phaseDisplay.symbol)
                     .foregroundStyle(model.phaseDisplay.tint)
                     .accessibilityHidden(true)
                 Text(model.id)
                     .fontWeight(.medium)
+                    .fontDesign(.monospaced)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                Spacer(minLength: 8)
                 if let size = model.sizeLabel {
                     Text(size)
                         .font(.caption)
@@ -25,16 +27,30 @@ struct ModelActivityRow: View {
                         .foregroundStyle(.secondary)
                         .accessibilityLabel("Pinned")
                 }
-                Spacer(minLength: 8)
-                Text(model.phaseDisplay.text)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                phasePill
             }
             detail
         }
-        .padding(8)
-        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
+        .padding(DashboardTheme.spaceXS)
+        .background(
+            RoundedRectangle(cornerRadius: DashboardTheme.cornerLarge)
+                .fill(.quaternary.opacity(0.25))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: DashboardTheme.cornerLarge)
+                .strokeBorder(.quaternary, lineWidth: 1)
+        )
         .accessibilityElement(children: .combine)
+    }
+
+    /// Trailing capsule naming the current phase; the icon carries the tone.
+    private var phasePill: some View {
+        Text(model.phaseDisplay.text)
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(model.phaseDisplay.tint)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .background(model.phaseDisplay.tint.opacity(0.15), in: Capsule())
     }
 
     @ViewBuilder
@@ -206,7 +222,7 @@ private extension ModelActivity {
         ModelActivityRow(model: PreviewSamples.pinnedModel)
     }
     .padding(12)
-    .frame(width: 320)
+    .frame(width: 380)
     .preferredColorScheme(.dark)
 }
 #endif
