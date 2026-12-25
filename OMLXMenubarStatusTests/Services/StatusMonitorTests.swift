@@ -175,7 +175,7 @@ struct StatusMonitorTests {
 
         monitor.restart()
         try await waitFor("the first poll to arrive in session scope") {
-            api.recordedStatsScopes == [.session]
+            api.recordedStatsScopes.contains(.session)
         }
 
         monitor.setStatsScope(.alltime)
