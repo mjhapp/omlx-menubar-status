@@ -146,18 +146,6 @@ struct OnlineContentView: View {
         return "\(StatusFormat.tokens(prompt)) / \(StatusFormat.tokens(completion))"
     }
 
-    private static func ssdCacheText(_ cache: SSDCacheUsage) -> String {
-        if cache.isUnavailable { return "unavailable" }
-        var parts: [String] = []
-        if let bytes = cache.totalBytes { parts.append(StatusFormat.bytes(bytes)) }
-        if let files = cache.totalFiles { parts.append("\(StatusFormat.tokens(files)) files") }
-        var text = parts.isEmpty ? dash : parts.joined(separator: " · ")
-        if let budget = cache.diskMaxBytes, budget > 0 {
-            text += " / \(StatusFormat.bytes(budget))"
-        }
-        return text
-    }
-
     private static func queueText(active: Int?, waiting: Int?) -> String {
         guard let active, let waiting else { return dash }
         return "\(active) / \(waiting)"
