@@ -1,0 +1,71 @@
+name: OMLXStatus
+options:
+  bundleIdPrefix: com.marshallhapp
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_HARDENED_RUNTIME: YES
+    DEAD_CODE_STRIPPING: YES
+targets:
+  OMLXStatus:
+    type: application
+    platform: macOS
+    sources:
+      - path: OMLXStatus
+    info:
+      path: OMLXStatus/Info.plist
+      properties:
+        CFBundleDisplayName: OMLX Status
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSUIElement: true
+    entitlements:
+      path: OMLXStatus/OMLXStatus.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.marshallhapp.OMLXStatus
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_PREVIEWS: YES
+  OMLXStatusTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: OMLXStatusTests
+    dependencies:
+      - target: OMLXStatus
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.marshallhapp.OMLXStatusTests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/OMLXStatus.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/OMLXStatus"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  OMLXStatus:
+    build:
+      targets:
+        OMLXStatus: all
+        OMLXStatusTests: [running, testing, profiling, analyzing, archiving]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - OMLXStatusTests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
