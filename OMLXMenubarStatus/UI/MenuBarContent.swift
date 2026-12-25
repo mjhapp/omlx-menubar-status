@@ -11,11 +11,11 @@ struct MenuBarContent: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             Divider()
-            ScrollView {
-                content
-                    .padding(12)
-            }
-            .frame(maxHeight: 420)
+            // No ScrollView here: inside a MenuBarExtra window it has no
+            // ambient height to fill and collapses to zero, hiding the
+            // metrics. The window sizes to its content instead.
+            content
+                .padding(12)
             Divider()
             footer
         }
