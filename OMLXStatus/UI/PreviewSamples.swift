@@ -1,0 +1,153 @@
+#if DEBUG
+import Foundation
+
+/// Sample domain state for SwiftUI previews. Built by decoding compact
+/// JSON through the app's own decoder, so previews also exercise mapping.
+enum PreviewSamples {
+    static let busySnapshot: ServerSnapshot = {
+        let statsJSON = #"""
+        {
+          "total_requests": 1523,
+          "total_prompt_tokens": 987654,
+          "total_completion_tokens": 246913,
+          "total_cached_tokens": 512345,
+          "total_tokens_served": 1234567,
+          "cache_efficiency": 41.5,
+          "avg_prefill_tps": 812.5,
+          "avg_generation_tps": 42.1,
+          "uptime_seconds": 3661.5
+        }
+        """#
+        let activityJSON = #"""
+        {
+          "active_models": {
+            "models": [
+              {
+                "id": "Qwen3-8B-4bit",
+                "active_requests": 1,
+                "waiting_requests": 0,
+                "generating": [
+                  {
+                    "request_id": "g1",
+                    "generated_tokens": 512,
+                    "tokens_per_second": 41,
+                    "prompt_tokens": 256,
+                    "max_tokens": 4096
+                  }
+                ],
+                "prefilling": [],
+                "waiting": [],
+                "activities": [],
+                "idle_seconds": 0
+              },
+              {
+                "id": "Embedder",
+                "pinned": true,
+                "active_requests": 0,
+                "waiting_requests": 0,
+                "activities": [
+                  {"kind": "embed", "detail": "batch 4", "elapsed_seconds": 0.3}
+                ],
+                "idle_seconds": null
+              }
+            ],
+            "model_memory_used": 31501724030,
+            "model_memory_max": 88573582832,
+            "memory_pressure": {"enabled": true, "pressure_level": "ok"},
+            "total_active_requests": 1,
+            "total_waiting_requests": 0
+          }
+        }
+        """#
+        let stats = (try? OMLXJSON.makeDecoder()
+            .decode(ServerStatsDTO.self, from: Data(statsJSON.utf8)))
+            .map { ServerStats(dto: $0) }
+        let activity = (try? OMLXJSON.makeDecoder()
+            .decode(ServerActivityDTO.self, from: Data(activityJSON.utf8)))
+            .map { ServerActivity(dto: $0) }
+        return ServerSnapshot(stats: stats, activity: activity, updatedAt: .now)
+    }()
+
+    static var busyModel: ModelActivity {
+        busySnapshot.activity?.models.first ?? ModelActivity(
+            id: "preview",
+            phase: .idle,
+            isPinned: false,
+            isLoading: false,
+            activeRequests: 0,
+            waitingRequests: 0,
+            idleSeconds: nil,
+            prefill: nil,
+            generation: nil,
+            engineActivities: []
+        )
+    }
+
+    static var idleModel: ModelActivity {
+        ModelActivity(
+            id: "Qwen3-8B-4bit",
+            phase: .idle,
+            isPinned: false,
+            isLoading: false,
+            activeRequests: 0,
+            waitingRequests: 0,
+            idleSeconds: 754,
+            prefill: nil,
+            generation: nil,
+            engineActivities: []
+        )
+    }
+}
+
+/// In-memory configuration for previews.
+final class PreviewConfigurationStore: ServerConfigurationStore {
+    var endpointURL: URL? { URL(string: "http://192.168.1.20:8000") }
+    var pollingInterval: TimeInterval { 2 }
+    func setEndpointURL(_ url: URL?) {}
+    func setPollingInterval(_ interval: TimeInterval) {}
+}
+
+/// In-memory key store for previews.
+struct PreviewAPIKeyStore: APIKeyStore {
+    func currentKey() throws -> String? { "preview-key" }
+    func save(_ key: String) throws {}
+    func delete() throws {}
+}
+
+/// Monitor reloader double for previews.
+@MainActor
+final class PreviewMonitorReloader: MonitorReloader {
+    func restart() {}
+}
+
+/// Previews never poll; they render seeded state.
+@MainActor
+enum PreviewMonitors {
+    static let notConfigured = make(
+        snapshot: ServerSnapshot(stats: nil, activity: nil, updatedAt: .now),
+        phase: .notConfigured
+    )
+
+    static let offline = make(
+        snapshot: ServerSnapshot(stats: nil, activity: nil, updatedAt: .now),
+        phase: .offline
+    )
+
+    static let busy = make(snapshot: PreviewSamples.busySnapshot, phase: .online)
+
+    static func make(
+        snapshot: ServerSnapshot,
+        phase: ConnectionPhase
+    ) -> StatusMonitor {
+        StatusMonitor(
+            apiKeyStore: PreviewAPIKeyStore(),
+            configurationStore: PreviewConfigurationStore(),
+            makeAPI: { _, _ in
+                throw OMLXAdminError.transport("Preview monitors do not poll.")
+            },
+            sleep: { _ in },
+            initialState: (snapshot: snapshot, phase: phase)
+        )
+    }
+}
+#endif

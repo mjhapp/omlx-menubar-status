@@ -44,7 +44,8 @@ final class StatusMonitor {
             try await Task.sleep(nanoseconds: UInt64(max(0, interval) * 1_000_000_000))
         },
         statsInterval: TimeInterval = StatusMonitor.defaultStatsInterval,
-        failureBackoff: TimeInterval = StatusMonitor.defaultFailureBackoff
+        failureBackoff: TimeInterval = StatusMonitor.defaultFailureBackoff,
+        initialState: (snapshot: ServerSnapshot, phase: ConnectionPhase)? = nil
     ) {
         self.apiKeyStore = apiKeyStore
         self.configurationStore = configurationStore
@@ -52,6 +53,10 @@ final class StatusMonitor {
         self.sleep = sleep
         self.statsInterval = statsInterval
         self.failureBackoff = failureBackoff
+        // Seeds published state for previews and tests; a running app
+        // leaves this nil and lets polling populate it.
+        snapshot = initialState?.snapshot
+        connectionPhase = initialState?.phase ?? .notConfigured
     }
 
     /// Re-reads configuration and restarts both polling loops. Call after
