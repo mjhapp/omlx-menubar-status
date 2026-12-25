@@ -4,8 +4,8 @@ import SwiftUI
 /// state only; every decision lives in `MenuBarStatus` or the monitor.
 struct MenuBarContent: View {
     let monitor: StatusMonitor
-
-    @Environment(\.openSettings) private var openSettings
+    /// Invoked by the Settings button; provided by the app composition root.
+    let onOpenSettings: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -87,7 +87,7 @@ struct MenuBarContent: View {
 
     private var footer: some View {
         HStack(spacing: 12) {
-            Button("Settings…") { openSettings() }
+            Button("Settings…") { onOpenSettings() }
                 .keyboardShortcut(",", modifiers: .command)
             Spacer()
             Button("Refresh") { monitor.restart() }
@@ -128,17 +128,17 @@ struct EmptyStateView: View {
 
 #if DEBUG
 #Preview("Not configured") {
-    MenuBarContent(monitor: PreviewMonitors.notConfigured)
+    MenuBarContent(monitor: PreviewMonitors.notConfigured, onOpenSettings: {})
         .preferredColorScheme(.dark)
 }
 
 #Preview("Offline") {
-    MenuBarContent(monitor: PreviewMonitors.offline)
+    MenuBarContent(monitor: PreviewMonitors.offline, onOpenSettings: {})
         .preferredColorScheme(.dark)
 }
 
 #Preview("Online") {
-    MenuBarContent(monitor: PreviewMonitors.busy)
+    MenuBarContent(monitor: PreviewMonitors.busy, onOpenSettings: {})
         .preferredColorScheme(.dark)
 }
 #endif

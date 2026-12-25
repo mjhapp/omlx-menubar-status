@@ -5,6 +5,7 @@ struct OMLXMenubarStatusApp: App {
     private let configurationStore: any ServerConfigurationStore
     private let apiKeyStore: any APIKeyStore
     @State private var monitor: StatusMonitor
+    @State private var settingsWindow: SettingsWindowController
 
     init() {
         let configuration = UserDefaultsConfigurationStore()
@@ -13,9 +14,17 @@ struct OMLXMenubarStatusApp: App {
             apiKeyStore: keys,
             configurationStore: configuration
         )
+        let settingsWindow = SettingsWindowController {
+            SettingsFormModel(
+                configurationStore: configuration,
+                apiKeyStore: keys,
+                monitorControl: monitor
+            )
+        }
         configurationStore = configuration
         apiKeyStore = keys
         _monitor = State(initialValue: monitor)
+        _settingsWindow = State(initialValue: settingsWindow)
         Task { @MainActor in
             monitor.restart()
         }
@@ -23,20 +32,13 @@ struct OMLXMenubarStatusApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuBarContent(monitor: monitor)
+            MenuBarContent(
+                monitor: monitor,
+                onOpenSettings: { settingsWindow.show() }
+            )
         } label: {
             MenuBarLabel(monitor: monitor)
         }
         .menuBarExtraStyle(.window)
-
-        Settings {
-            SettingsView(
-                model: SettingsFormModel(
-                    configurationStore: configurationStore,
-                    apiKeyStore: apiKeyStore,
-                    monitorControl: monitor
-                )
-            )
-        }
     }
 }
