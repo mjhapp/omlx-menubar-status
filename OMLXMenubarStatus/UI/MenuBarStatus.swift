@@ -1,25 +1,36 @@
 import SwiftUI
 
-/// Everything the menubar label and status header need, derived from the
-/// monitor's state. Computed outside the views so the views stay dumb.
+/// Everything the menubar label needs, derived from the monitor's state.
+/// Computed outside the views so the views stay dumb.
+///
+/// The menubar item is icon-only — no text or numbers. Color carries the
+/// state: the icon follows the menubar appearance (black in light mode,
+/// white in dark) while idle, and turns green while a model is actively
+/// prefilling or generating.
 struct MenuBarStatus: Equatable {
     enum Tone: Equatable {
-        case neutral
+        /// Follows the menubar appearance: black in light, white in dark.
+        case primary
+        /// Green while a model is prefilling or generating.
         case active
+        /// Orange for unreachable servers and backed-up queues.
         case warning
+        /// Red for auth failures.
         case critical
+        /// Dimmed for "not configured".
+        case neutral
     }
 
     var systemImage: String
-    var title: String?
     var tone: Tone
 
     var toneColor: Color {
         switch tone {
-        case .neutral: .secondary
+        case .primary: .primary
         case .active: .green
         case .warning: .orange
         case .critical: .red
+        case .neutral: .secondary
         }
     }
 
@@ -29,17 +40,15 @@ struct MenuBarStatus: Equatable {
     ) -> MenuBarStatus {
         switch phase {
         case .notConfigured:
-            MenuBarStatus(systemImage: "bolt.slash", title: "OMLX", tone: .neutral)
+            MenuBarStatus(systemImage: "bolt.slash", tone: .neutral)
         case .offline:
             MenuBarStatus(
                 systemImage: "exclamationmark.triangle.fill",
-                title: "Offline",
                 tone: .warning
             )
         case .unauthorized:
             MenuBarStatus(
                 systemImage: "key.horizontal.fill",
-                title: "Auth failed",
                 tone: .critical
             )
         case .online:
@@ -47,43 +56,26 @@ struct MenuBarStatus: Equatable {
         }
     }
 
-    /// While online, surface the live metric with the most urgency:
-    /// prefill speed, then generation speed, then the queue, then idle.
+    /// Green while any model has real work in flight (prefill or generate),
+    /// an hourglass while requests are queued, plain otherwise.
     private static func onlineStatus(_ snapshot: ServerSnapshot?) -> MenuBarStatus {
         guard let snapshot else {
-            return MenuBarStatus(systemImage: "bolt.fill", title: nil, tone: .active)
+            return MenuBarStatus(systemImage: "bolt.fill", tone: .primary)
         }
         let models = snapshot.activity?.models ?? []
 
-        if let prefill = models.first(where: { $0.phase == .prefilling }),
-           let tokensPerSecond = prefill.prefill?.tokensPerSecond
-        {
-            return MenuBarStatus(
-                systemImage: "bolt.horizontal.fill",
-                title: "PRE \(StatusFormat.tokensPerSecond(tokensPerSecond)) tok/s",
-                tone: .active
-            )
+        let working = models.contains {
+            $0.phase == .prefilling || $0.phase == .generating
         }
-
-        if let generation = models.first(where: { $0.phase == .generating }),
-           let tokensPerSecond = generation.generation?.tokensPerSecond
-        {
-            return MenuBarStatus(
-                systemImage: "bolt.fill",
-                title: "GEN \(StatusFormat.tokensPerSecond(tokensPerSecond)) tok/s",
-                tone: .active
-            )
+        if working {
+            return MenuBarStatus(systemImage: "bolt.fill", tone: .active)
         }
 
         let waiting = models.reduce(0) { $0 + $1.waitingRequests }
         if waiting > 0 {
-            return MenuBarStatus(
-                systemImage: "hourglass",
-                title: "Q \(waiting)",
-                tone: .warning
-            )
+            return MenuBarStatus(systemImage: "hourglass", tone: .primary)
         }
 
-        return MenuBarStatus(systemImage: "bolt.fill", title: nil, tone: .active)
+        return MenuBarStatus(systemImage: "bolt.fill", tone: .primary)
     }
 }

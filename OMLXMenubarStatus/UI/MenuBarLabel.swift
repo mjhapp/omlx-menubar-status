@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The persistent menubar item: icon plus, when there is something live to
-/// show, the current token rate.
+/// The persistent menubar item: a single SF Symbol whose color carries the
+/// connection and activity state. Never shows text or numbers.
 struct MenuBarLabel: View {
     let monitor: StatusMonitor
 
@@ -13,9 +13,6 @@ struct MenuBarLabel: View {
         Image(systemName: status.systemImage)
             .foregroundStyle(status.toneColor)
             .accessibilityHidden(true)
-        if let title = status.title {
-            Text(title)
-        }
     }
 }
 

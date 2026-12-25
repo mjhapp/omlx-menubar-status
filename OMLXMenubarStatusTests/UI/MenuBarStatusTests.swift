@@ -4,115 +4,109 @@ import Testing
 @testable import OMLXMenubarStatus
 
 struct MenuBarStatusTests {
-    private func snapshot(
-        models: [ModelActivity] = [],
-        active: Int? = nil,
-        waiting: Int? = nil
-    ) -> ServerSnapshot {
+    private func snapshot(models: [ModelActivity] = []) -> ServerSnapshot {
         ServerSnapshot(
             stats: nil,
             activity: ServerActivity(
                 models: models,
-                totalActiveRequests: active,
-                totalWaitingRequests: waiting,
+                totalActiveRequests: nil,
+                totalWaitingRequests: nil,
                 memory: nil
             ),
             updatedAt: .now
         )
     }
 
-    @Test("Not configured, offline, and unauthorized states")
+    private func model(
+        id: String = "m",
+        phase: ModelPhase,
+        waitingRequests: Int = 0,
+        generation: GenerationProgress? = nil,
+        prefill: PrefillProgress? = nil
+    ) -> ModelActivity {
+        ModelActivity(
+            id: id, phase: phase, isPinned: false, isLoading: false,
+            activeRequests: 0, waitingRequests: waitingRequests,
+            idleSeconds: nil, prefill: prefill, generation: generation,
+            engineActivities: []
+        )
+    }
+
+    @Test("Not configured, offline, and unauthorized states keep their icons")
     func failureStates() {
         let notConfigured = MenuBarStatus.make(phase: .notConfigured, snapshot: nil)
         #expect(notConfigured.systemImage == "bolt.slash")
         #expect(notConfigured.tone == .neutral)
 
         let offline = MenuBarStatus.make(phase: .offline, snapshot: nil)
-        #expect(offline.title == "Offline")
+        #expect(offline.systemImage == "exclamationmark.triangle.fill")
         #expect(offline.tone == .warning)
 
         let unauthorized = MenuBarStatus.make(phase: .unauthorized, snapshot: nil)
-        #expect(unauthorized.title == "Auth failed")
+        #expect(unauthorized.systemImage == "key.horizontal.fill")
         #expect(unauthorized.tone == .critical)
     }
 
-    @Test("Online without a snapshot shows a plain bolt")
+    @Test("Online without a snapshot shows a plain bolt in the default color")
     func onlineWithoutSnapshot() {
         let status = MenuBarStatus.make(phase: .online, snapshot: nil)
         #expect(status.systemImage == "bolt.fill")
-        #expect(status.title == nil)
-        #expect(status.tone == .active)
+        #expect(status.tone == .primary)
     }
 
-    @Test("Idle online models show the icon without a metric")
+    @Test("Idle online models keep the icon in the default color")
     func onlineIdle() {
-        let idle = ModelActivity(
-            id: "m", phase: .idle, isPinned: false, isLoading: false,
-            activeRequests: 0, waitingRequests: 0,
-            idleSeconds: 60, prefill: nil, generation: nil, engineActivities: []
-        )
-        let status = MenuBarStatus.make(phase: .online, snapshot: snapshot(models: [idle]))
-        #expect(status.systemImage == "bolt.fill")
-        #expect(status.title == nil)
-    }
-
-    @Test("A generating model surfaces its token rate")
-    func onlineGenerating() {
-        let model = ModelActivity(
-            id: "m", phase: .generating, isPinned: false, isLoading: false,
-            activeRequests: 1, waitingRequests: 0,
-            idleSeconds: nil, prefill: nil,
-            generation: GenerationProgress(
-                generatedTokens: 512, tokensPerSecond: 42.1,
-                elapsedSeconds: 12, promptTokens: 256, maxTokens: 4096
-            ),
-            engineActivities: []
-        )
-        let status = MenuBarStatus.make(phase: .online, snapshot: snapshot(models: [model]))
-        #expect(status.title == "GEN 42.1 tok/s")
-        #expect(status.tone == .active)
-    }
-
-    @Test("Prefill outranks generation in the menubar metric")
-    func prefillOutranksGeneration() {
-        let generating = ModelActivity(
-            id: "g", phase: .generating, isPinned: false, isLoading: false,
-            activeRequests: 1, waitingRequests: 0,
-            idleSeconds: nil, prefill: nil,
-            generation: GenerationProgress(
-                generatedTokens: 1, tokensPerSecond: 40,
-                elapsedSeconds: 1, promptTokens: nil, maxTokens: nil
-            ),
-            engineActivities: []
-        )
-        let prefilling = ModelActivity(
-            id: "p", phase: .prefilling, isPinned: false, isLoading: false,
-            activeRequests: 1, waitingRequests: 0,
-            idleSeconds: nil,
-            prefill: PrefillProgress(
-                processedTokens: 100, totalTokens: 1000, tokensPerSecond: 812.5,
-                etaSeconds: 1, elapsedSeconds: 0.1, detail: nil
-            ),
-            generation: nil,
-            engineActivities: []
-        )
         let status = MenuBarStatus.make(
             phase: .online,
-            snapshot: snapshot(models: [generating, prefilling])
+            snapshot: snapshot(models: [model(phase: .idle)])
         )
-        #expect(status.title == "PRE 812.5 tok/s")
+        #expect(status.systemImage == "bolt.fill")
+        #expect(status.tone == .primary)
     }
 
-    @Test("A waiting queue shows its size when nothing is generating")
-    func waitingQueue() {
-        let model = ModelActivity(
-            id: "m", phase: .waiting, isPinned: false, isLoading: false,
-            activeRequests: 0, waitingRequests: 2,
-            idleSeconds: nil, prefill: nil, generation: nil, engineActivities: []
+    @Test("A generating model turns the icon green")
+    func onlineGenerating() {
+        let status = MenuBarStatus.make(
+            phase: .online,
+            snapshot: snapshot(models: [
+                model(
+                    phase: .generating,
+                    generation: GenerationProgress(
+                        generatedTokens: 512, tokensPerSecond: 42.1,
+                        elapsedSeconds: 12, promptTokens: 256, maxTokens: 4096
+                    )
+                ),
+            ])
         )
-        let status = MenuBarStatus.make(phase: .online, snapshot: snapshot(models: [model]))
+        #expect(status.systemImage == "bolt.fill")
+        #expect(status.tone == .active)
+    }
+
+    @Test("Prefilling counts as active work and turns the icon green")
+    func prefillIsAlsoActive() {
+        let status = MenuBarStatus.make(
+            phase: .online,
+            snapshot: snapshot(models: [
+                model(
+                    phase: .prefilling,
+                    prefill: PrefillProgress(
+                        processedTokens: 100, totalTokens: 1000,
+                        tokensPerSecond: 812.5, etaSeconds: 1,
+                        elapsedSeconds: 0.1, detail: nil
+                    )
+                ),
+            ])
+        )
+        #expect(status.tone == .active)
+    }
+
+    @Test("A waiting queue shows an hourglass without turning green")
+    func waitingQueue() {
+        let status = MenuBarStatus.make(
+            phase: .online,
+            snapshot: snapshot(models: [model(phase: .waiting, waitingRequests: 2)])
+        )
         #expect(status.systemImage == "hourglass")
-        #expect(status.title == "Q 2")
-        #expect(status.tone == .warning)
+        #expect(status.tone == .primary)
     }
 }
