@@ -1,0 +1,109 @@
+import Foundation
+
+// MARK: - Stats
+
+extension ServerStats {
+    init(dto: ServerStatsDTO) {
+        totalRequests = dto.totalRequests
+        promptTokens = dto.totalPromptTokens
+        completionTokens = dto.totalCompletionTokens
+        cachedTokens = dto.totalCachedTokens
+        tokensServed = dto.totalTokensServed
+        cacheEfficiency = dto.cacheEfficiency
+        averagePrefillTokensPerSecond = dto.avgPrefillTps
+        averageGenerationTokensPerSecond = dto.avgGenerationTps
+        uptimeSeconds = dto.uptimeSeconds
+        totalActiveRequests = dto.activeModels?.totalActiveRequests
+        totalWaitingRequests = dto.activeModels?.totalWaitingRequests
+        memory = dto.activeModels.flatMap { MemoryUsage(activeModels: $0) }
+    }
+}
+
+extension ServerActivity {
+    init(dto: ServerActivityDTO) {
+        models = (dto.activeModels?.models ?? []).map(ModelActivity.init(dto:))
+        totalActiveRequests = dto.activeModels?.totalActiveRequests
+        totalWaitingRequests = dto.activeModels?.totalWaitingRequests
+        memory = dto.activeModels.flatMap { MemoryUsage(activeModels: $0) }
+    }
+}
+
+// MARK: - Models
+
+extension ModelActivity {
+    init(dto: ActiveModelDTO) {
+        id = dto.id ?? "unknown"
+        isPinned = dto.pinned ?? false
+        isLoading = dto.isLoading ?? false
+        activeRequests = dto.activeRequests ?? 0
+        // The server keeps the counter and the rows in sync; fall back to
+        // the row count so a missing counter still surfaces the queue.
+        waitingRequests = dto.waitingRequests ?? dto.waiting?.count ?? 0
+        idleSeconds = dto.idleSeconds
+        prefill = dto.prefilling?.first.map(PrefillProgress.init(dto:))
+        generation = dto.generating?.first.map(GenerationProgress.init(dto:))
+        engineActivities = (dto.activities ?? []).map(EngineActivity.init(dto:))
+        phase = Self.computePhase(
+            prefill: prefill,
+            generation: generation,
+            engineActivities: engineActivities,
+            waitingRequests: waitingRequests
+        )
+    }
+
+    /// Priority mirrors the oMLX web dashboard: prefill beats generate,
+    /// generate beats engine-reported activity, activity beats the queue.
+    static func computePhase(
+        prefill: PrefillProgress?,
+        generation: GenerationProgress?,
+        engineActivities: [EngineActivity],
+        waitingRequests: Int
+    ) -> ModelPhase {
+        if prefill != nil { return .prefilling }
+        if generation != nil { return .generating }
+        if !engineActivities.isEmpty { return .running }
+        if waitingRequests > 0 { return .waiting }
+        return .idle
+    }
+}
+
+// MARK: - Rows
+
+extension PrefillProgress {
+    init(dto: PrefillRequestDTO) {
+        processedTokens = dto.processed
+        totalTokens = dto.total
+        tokensPerSecond = dto.speed
+        etaSeconds = dto.eta
+        elapsedSeconds = dto.elapsed
+        detail = dto.detail
+    }
+}
+
+extension GenerationProgress {
+    init(dto: GeneratingRequestDTO) {
+        generatedTokens = dto.generatedTokens
+        tokensPerSecond = dto.tokensPerSecond
+        elapsedSeconds = dto.elapsedSeconds
+        promptTokens = dto.promptTokens
+        maxTokens = dto.maxTokens
+    }
+}
+
+extension EngineActivity {
+    init(dto: EngineActivityDTO) {
+        kind = dto.kind
+        detail = dto.detail
+        elapsedSeconds = dto.elapsedSeconds
+    }
+}
+
+extension MemoryUsage {
+    /// Built from the `active_models` block: `model_memory_used`/`model_memory_max`
+    /// drive the usage bar, `memory_pressure` supplies the level.
+    init(activeModels: ActiveModelsDTO) {
+        usedBytes = activeModels.modelMemoryUsed
+        maxBytes = activeModels.modelMemoryMax
+        pressureLevel = activeModels.memoryPressure?.pressureLevel
+    }
+}
