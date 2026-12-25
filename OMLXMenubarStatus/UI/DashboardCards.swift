@@ -305,4 +305,48 @@ struct CacheCard: View {
     .frame(width: 356)
     .preferredColorScheme(.dark)
 }
+
+#Preview("Memory + cache cards") {
+    HStack(spacing: DashboardTheme.spaceXS) {
+        MemoryCard(
+            memory: MemoryUsage(
+                usedBytes: 29_980_000_000,
+                maxBytes: 51_570_000_000,
+                pressureLevel: "ok",
+                softBytes: 46_400_000_000,
+                hardBytes: 49_000_000_000
+            ),
+            metrics: MemoryBarMetrics(
+                memory: MemoryUsage(
+                    usedBytes: 29_980_000_000,
+                    maxBytes: 51_570_000_000,
+                    pressureLevel: "ok",
+                    softBytes: 46_400_000_000,
+                    hardBytes: 49_000_000_000
+                )
+            )
+        )
+        CacheCard(
+            cacheEfficiency: 97.7,
+            cache: SSDCacheUsage(
+                totalBytes: 13_314_398_617,
+                totalFiles: 312,
+                diskMaxBytes: 53_687_091_200,
+                isUnavailable: false
+            ),
+            metrics: CacheBarMetrics(
+                cache: SSDCacheUsage(
+                    totalBytes: 13_314_398_617,
+                    totalFiles: 312,
+                    diskMaxBytes: 53_687_091_200,
+                    isUnavailable: false
+                )
+            ),
+            cachedTokens: 512_345
+        )
+    }
+    .padding()
+    .frame(width: 356)
+    .preferredColorScheme(.dark)
+}
 #endif
