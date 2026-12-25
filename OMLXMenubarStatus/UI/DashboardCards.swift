@@ -39,6 +39,7 @@ struct MetricCard<Content: View>: View {
                 }
             }
             content()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(DashboardTheme.cardPadding)
@@ -101,6 +102,7 @@ struct ActivityCard: View {
             VStack(alignment: .leading, spacing: DashboardTheme.spaceXXS + 2) {
                 CardHeadlineMetric(label: "Requests", value: requests)
                 CardHeadlineMetric(label: "Tokens served", value: tokensServed)
+                Spacer(minLength: 0)
                 Divider()
                 CardMetricRow(label: "Prompt / comp.", value: promptCompletion)
                 CardMetricRow(label: "Active / waiting", value: activeWaiting)
@@ -123,6 +125,7 @@ struct ThroughputCard: View {
             VStack(alignment: .leading, spacing: DashboardTheme.spaceXXS + 2) {
                 CardHeadlineMetric(label: "Avg prefill", value: averagePrefill)
                 CardHeadlineMetric(label: "Avg generation", value: averageGeneration)
+                Spacer(minLength: 0)
                 Divider()
                 CardMetricRow(label: "Uptime", value: uptime)
                 if let engineState {
@@ -163,6 +166,7 @@ struct MemoryCard: View {
                         hardFraction: metrics.hardFraction
                     )
                     .accessibilityLabel("Model memory used")
+                    Spacer(minLength: 0)
                     Divider()
                 } else if let pressure = memory.pressureLevel {
                     Text(pressure)
@@ -194,13 +198,13 @@ struct MemoryCard: View {
         )
     }
 
-    /// The percent badge matches the pressure tint: green while healthy,
+    /// The percent badge matches the pressure tone: blue while healthy,
     /// orange when elevated, red at critical.
     private var badgeTint: Color? {
         switch memory.pressureLevel {
         case "critical", "hard": .red
         case "soft", "warn", "warning": .orange
-        default: .green
+        default: .blue
         }
     }
 
@@ -272,7 +276,6 @@ struct CacheCard: View {
                             value: StatusFormat.tokens(cachedTokens)
                         )
                     }
-                    CardMetricRow(label: "Cache size", value: sizeText)
                     if let fill = metrics.fillFraction {
                         ProgressView(value: fill)
                             .progressViewStyle(.linear)
@@ -280,7 +283,9 @@ struct CacheCard: View {
                             .tint(.green)
                             .accessibilityLabel("Cache budget used")
                     }
+                    Spacer(minLength: 0)
                     Divider()
+                    CardMetricRow(label: "Cache size", value: sizeText)
                     if let files = cache.totalFiles {
                         CardMetricRow(label: "Cache files", value: StatusFormat.tokens(files))
                     }
