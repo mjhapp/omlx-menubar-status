@@ -47,24 +47,24 @@ struct MenuBarStatusTests {
         #expect(unauthorized.tone == .critical)
     }
 
-    @Test("Online without a snapshot shows a plain bolt in the default color")
+    @Test("Online without a snapshot shows a hollow bolt")
     func onlineWithoutSnapshot() {
         let status = MenuBarStatus.make(phase: .online, snapshot: nil)
-        #expect(status.systemImage == "bolt.fill")
+        #expect(status.systemImage == "bolt")
         #expect(status.tone == .primary)
     }
 
-    @Test("Idle online models keep the icon in the default color")
+    @Test("Idle online models keep a hollow bolt")
     func onlineIdle() {
         let status = MenuBarStatus.make(
             phase: .online,
             snapshot: snapshot(models: [model(phase: .idle)])
         )
-        #expect(status.systemImage == "bolt.fill")
+        #expect(status.systemImage == "bolt")
         #expect(status.tone == .primary)
     }
 
-    @Test("A generating model turns the icon green")
+    @Test("A generating model fills the bolt")
     func onlineGenerating() {
         let status = MenuBarStatus.make(
             phase: .online,

@@ -3,10 +3,10 @@ import SwiftUI
 /// Everything the menubar label needs, derived from the monitor's state.
 /// Computed outside the views so the views stay dumb.
 ///
-/// The menubar item is icon-only — no text or numbers. Color carries the
-/// state: the icon follows the menubar appearance (black in light mode,
-/// white in dark) while idle, and turns green while a model is actively
-/// prefilling or generating.
+/// The menubar item is icon-only — no text or numbers. `MenuBarExtra`
+/// renders the label as a monochrome template, so the state cue is the
+/// glyph shape (hollow vs. filled bolt); the tone color still applies to
+/// the icon inside the pull-down, where SwiftUI honors it.
 struct MenuBarStatus: Equatable {
     enum Tone: Equatable {
         /// Follows the menubar appearance: black in light, white in dark.
@@ -56,11 +56,12 @@ struct MenuBarStatus: Equatable {
         }
     }
 
-    /// Green while any model has real work in flight (prefill or generate),
-    /// an hourglass while requests are queued, plain otherwise.
+    /// The menubar renders the label as a monochrome template, so the state
+    /// cue is the glyph shape: hollow `bolt` while idle, filled `bolt.fill`
+    /// while a model has real work in flight, an hourglass while queued.
     private static func onlineStatus(_ snapshot: ServerSnapshot?) -> MenuBarStatus {
         guard let snapshot else {
-            return MenuBarStatus(systemImage: "bolt.fill", tone: .primary)
+            return MenuBarStatus(systemImage: "bolt", tone: .primary)
         }
         let models = snapshot.activity?.models ?? []
 
@@ -76,6 +77,6 @@ struct MenuBarStatus: Equatable {
             return MenuBarStatus(systemImage: "hourglass", tone: .primary)
         }
 
-        return MenuBarStatus(systemImage: "bolt.fill", tone: .primary)
+        return MenuBarStatus(systemImage: "bolt", tone: .primary)
     }
 }
