@@ -32,8 +32,17 @@ struct OnlineContentView: View {
                 stats?.tokensServed.map(StatusFormat.tokens) ?? dash
             )
             statRow(
+                "Prompt / completion",
+                Self.tokenPair(stats?.promptTokens, completion: stats?.completionTokens)
+            )
+            statRow("Cached tokens", stats?.cachedTokens.map(StatusFormat.tokens) ?? dash)
+            statRow(
                 "Cache efficiency",
                 stats?.cacheEfficiency.map(StatusFormat.percent) ?? dash
+            )
+            statRow(
+                "Cache (SSD)",
+                stats?.ssdCache.map(Self.ssdCacheText) ?? dash
             )
             statRow(
                 "Avg prefill",
@@ -55,7 +64,46 @@ struct OnlineContentView: View {
                         ?? stats?.totalWaitingRequests
                 )
             )
+            if let engines = stats?.engines, !engines.isEmpty {
+                enginesDisclosure(engines)
+            }
         }
+    }
+
+    private func enginesDisclosure(_ engines: [EngineInfo]) -> some View {
+        DisclosureGroup("Engines") {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(engines) { engine in
+                    HStack {
+                        Text(engine.id)
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 12)
+                        Text(engine.versionLabel)
+                            .monospacedDigit()
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .padding(.top, 4)
+        }
+        .font(.caption)
+    }
+
+    private static func tokenPair(_ prompt: Int?, completion: Int?) -> String {
+        guard let prompt, let completion else { return dash }
+        return "\(StatusFormat.tokens(prompt)) / \(StatusFormat.tokens(completion))"
+    }
+
+    private static func ssdCacheText(_ cache: SSDCacheUsage) -> String {
+        if cache.isUnavailable { return "unavailable" }
+        var parts: [String] = []
+        if let bytes = cache.totalBytes { parts.append(StatusFormat.bytes(bytes)) }
+        if let files = cache.totalFiles { parts.append("\(StatusFormat.tokens(files)) files") }
+        var text = parts.isEmpty ? dash : parts.joined(separator: " · ")
+        if let budget = cache.diskMaxBytes, budget > 0 {
+            text += " / \(StatusFormat.bytes(budget))"
+        }
+        return text
     }
 
     private static func queueText(active: Int?, waiting: Int?) -> String {
@@ -131,3 +179,13 @@ struct OnlineContentView: View {
         .preferredColorScheme(.dark)
 }
 #endif
+
+private extension EngineInfo {
+    /// "v0.30.2 · abc1234" style label; either part may be missing.
+    var versionLabel: String {
+        var parts: [String] = []
+        if let version { parts.append("v\(version)") }
+        if let commit, !commit.isEmpty { parts.append(String(commit.prefix(7))) }
+        return parts.isEmpty ? "—" : parts.joined(separator: " · ")
+    }
+}

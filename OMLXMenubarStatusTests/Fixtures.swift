@@ -58,8 +58,16 @@ enum Fixtures {
         "total_active_requests": 1,
         "total_waiting_requests": 0
       },
-      "runtime_cache": {"some": "ignored structure"},
-      "engines": [{"id": "e1"}]
+      "runtime_cache": {
+        "total_size_bytes": 13314398617,
+        "total_num_files": 312,
+        "disk_max_bytes": 53687091200,
+        "ssd_cache_unavailable": false
+      },
+      "engines": {
+        "mlx": {"name": "mlx", "version": "0.31.1", "commit": "abc1234"},
+        "mlx-lm": {"name": "mlx-lm", "version": "0.30.2", "commit": null}
+      }
     }
     """#
 

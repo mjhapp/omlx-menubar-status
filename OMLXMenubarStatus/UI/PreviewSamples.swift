@@ -15,7 +15,16 @@ enum PreviewSamples {
           "cache_efficiency": 41.5,
           "avg_prefill_tps": 812.5,
           "avg_generation_tps": 42.1,
-          "uptime_seconds": 3661.5
+          "uptime_seconds": 3661.5,
+          "runtime_cache": {
+            "total_size_bytes": 13314398617,
+            "total_num_files": 312,
+            "disk_max_bytes": 53687091200
+          },
+          "engines": {
+            "mlx": {"name": "mlx", "version": "0.31.1", "commit": "abc1234"},
+            "mlx-lm": {"name": "mlx-lm", "version": "0.30.2"}
+          }
         }
         """#
         let activityJSON = #"""

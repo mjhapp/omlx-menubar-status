@@ -7,7 +7,7 @@ struct ServerSnapshot: Equatable, Sendable {
     var updatedAt: Date
 }
 
-/// App-facing serving statistics (session scope).
+/// App-facing serving statistics (session or all-time scope).
 struct ServerStats: Equatable, Sendable {
     var totalRequests: Int?
     var promptTokens: Int?
@@ -22,6 +22,25 @@ struct ServerStats: Equatable, Sendable {
     var totalActiveRequests: Int?
     var totalWaitingRequests: Int?
     var memory: MemoryUsage?
+    var ssdCache: SSDCacheUsage?
+    var engines: [EngineInfo] = []
+}
+
+/// Aggregate SSD prefix-cache footprint.
+struct SSDCacheUsage: Equatable, Sendable {
+    var totalBytes: Int?
+    var totalFiles: Int?
+    /// Configured budget; nil when the server reports none.
+    var diskMaxBytes: Int?
+    var isUnavailable: Bool
+}
+
+/// One installed inference engine package.
+struct EngineInfo: Equatable, Sendable, Identifiable {
+    /// Package name, e.g. "mlx-lm".
+    var id: String
+    var version: String?
+    var commit: String?
 }
 
 /// App-facing live activity for loaded models.

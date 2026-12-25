@@ -16,6 +16,23 @@ extension ServerStats {
         totalActiveRequests = dto.activeModels?.totalActiveRequests
         totalWaitingRequests = dto.activeModels?.totalWaitingRequests
         memory = dto.activeModels.flatMap { MemoryUsage(activeModels: $0) }
+        if let cache = dto.runtimeCache {
+            ssdCache = SSDCacheUsage(
+                totalBytes: cache.totalSizeBytes,
+                totalFiles: cache.totalNumFiles,
+                diskMaxBytes: cache.diskMaxBytes,
+                isUnavailable: cache.ssdCacheUnavailable ?? false
+            )
+        }
+        engines = (dto.engines ?? [:])
+            .map { key, value in
+                EngineInfo(
+                    id: value.name ?? key,
+                    version: value.version,
+                    commit: value.commit
+                )
+            }
+            .sorted { $0.id < $1.id }
     }
 }
 

@@ -23,6 +23,15 @@ struct StatusMappingTests {
         #expect(memory.usedBytes == 31_501_724_030)
         #expect(memory.maxBytes == 88_573_582_832)
         #expect(memory.pressureLevel == "ok")
+
+        let ssdCache = try #require(stats.ssdCache)
+        #expect(ssdCache.totalBytes == 13_314_398_617)
+        #expect(ssdCache.totalFiles == 312)
+        #expect(ssdCache.diskMaxBytes == 53_687_091_200)
+        #expect(!ssdCache.isUnavailable)
+
+        #expect(stats.engines.map(\.id) == ["mlx", "mlx-lm"])
+        #expect(stats.engines.first?.version == "0.31.1")
     }
 
     @Test("Minimal stats map without crashing")
@@ -30,6 +39,8 @@ struct StatusMappingTests {
         let stats = ServerStats(dto: ServerStatsDTO())
         #expect(stats.totalRequests == nil)
         #expect(stats.memory == nil)
+        #expect(stats.ssdCache == nil)
+        #expect(stats.engines.isEmpty)
     }
 
     @Test("Busy activity maps models, phases, and rows")

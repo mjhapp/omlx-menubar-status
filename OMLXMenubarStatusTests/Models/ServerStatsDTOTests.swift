@@ -26,6 +26,17 @@ struct ServerStatsDTOTests {
         #expect(activeModels.memoryPressure?.pressureLevel == "ok")
         #expect(activeModels.totalActiveRequests == 1)
         #expect(activeModels.totalWaitingRequests == 0)
+
+        let cache = try #require(dto.runtimeCache)
+        #expect(cache.totalSizeBytes == 13_314_398_617)
+        #expect(cache.totalNumFiles == 312)
+        #expect(cache.diskMaxBytes == 53_687_091_200)
+        #expect(cache.ssdCacheUnavailable == false)
+
+        let engines = try #require(dto.engines)
+        #expect(engines["mlx"]?.version == "0.31.1")
+        #expect(engines["mlx"]?.commit == "abc1234")
+        #expect(engines["mlx-lm"]?.commit == nil)
     }
 
     @Test("Missing fields decode as nil")
