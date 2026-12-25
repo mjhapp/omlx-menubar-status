@@ -56,6 +56,7 @@ struct SettingsView: View {
     }
 }
 
+#if DEBUG
 #Preview("Settings") {
     SettingsView(
         model: SettingsFormModel(
@@ -81,3 +82,4 @@ struct SettingsView: View {
         // URL in a live preview session.
     }
 }
+#endif

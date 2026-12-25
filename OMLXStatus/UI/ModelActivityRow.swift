@@ -122,6 +122,7 @@ private extension ModelActivity {
     }
 }
 
+#if DEBUG
 #Preview("Model rows") {
     VStack(spacing: 8) {
         ModelActivityRow(model: PreviewSamples.busyModel)
@@ -131,3 +132,4 @@ private extension ModelActivity {
     .frame(width: 320)
     .preferredColorScheme(.dark)
 }
+#endif

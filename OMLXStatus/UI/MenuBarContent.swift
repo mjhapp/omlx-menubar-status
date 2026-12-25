@@ -126,6 +126,7 @@ struct EmptyStateView: View {
     }
 }
 
+#if DEBUG
 #Preview("Not configured") {
     MenuBarContent(monitor: PreviewMonitors.notConfigured)
         .preferredColorScheme(.dark)
@@ -140,3 +141,4 @@ struct EmptyStateView: View {
     MenuBarContent(monitor: PreviewMonitors.busy)
         .preferredColorScheme(.dark)
 }
+#endif

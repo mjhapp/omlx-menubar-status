@@ -19,6 +19,8 @@ struct MenuBarLabel: View {
     }
 }
 
+#if DEBUG
 #Preview {
     MenuBarLabel(monitor: PreviewMonitors.busy)
 }
+#endif

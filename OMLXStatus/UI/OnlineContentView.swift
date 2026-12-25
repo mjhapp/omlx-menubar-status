@@ -123,9 +123,11 @@ struct OnlineContentView: View {
     }
 }
 
+#if DEBUG
 #Preview("Online content") {
     OnlineContentView(monitor: PreviewMonitors.busy)
         .padding(12)
         .frame(width: 320)
         .preferredColorScheme(.dark)
 }
+#endif
