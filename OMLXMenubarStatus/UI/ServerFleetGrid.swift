@@ -75,7 +75,7 @@ private struct ServerFleetCard: View {
         )
     )
     .padding(12)
-    .frame(width: 380)
+    .frame(width: 480)
     .preferredColorScheme(.dark)
 }
 
@@ -101,7 +101,7 @@ private struct ServerFleetCard: View {
         ]
     )
     .padding(12)
-    .frame(width: 380)
+    .frame(width: 480)
     .preferredColorScheme(.dark)
 }
 #endif

@@ -215,7 +215,7 @@ private extension ModelActivity {
         ModelActivityRow(model: PreviewSamples.pinnedModel)
     }
     .padding(12)
-    .frame(width: 380)
+    .frame(width: 480)
     .preferredColorScheme(.dark)
 }
 #endif

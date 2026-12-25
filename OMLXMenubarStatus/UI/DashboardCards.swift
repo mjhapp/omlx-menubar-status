@@ -319,7 +319,7 @@ struct CacheCard: View {
         )
     }
     .padding()
-    .frame(width: 356)
+    .frame(width: 456)
     .preferredColorScheme(.dark)
 }
 
@@ -363,7 +363,7 @@ struct CacheCard: View {
         )
     }
     .padding()
-    .frame(width: 356)
+    .frame(width: 456)
     .preferredColorScheme(.dark)
 }
 #endif
