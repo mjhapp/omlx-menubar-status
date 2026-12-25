@@ -29,7 +29,7 @@ struct OMLXHTTPClientTests {
     func fetchStats() async throws {
         let base = try requireBaseURL()
         let (client, recorder) = makeClient(url: base, body: Fixtures.statsFull)
-        let stats = try await client.fetchStats()
+        let stats = try await client.fetchStats(scope: .session)
         #expect(stats.totalRequests == 1523)
 
         let request = try #require(recorder.requests.first)
@@ -37,6 +37,15 @@ struct OMLXHTTPClientTests {
         #expect(request.url?.absoluteString == "http://192.168.1.20:8000/admin/api/stats?scope=session")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-key")
         #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
+    }
+
+    @Test("fetchStats honors the requested scope")
+    func fetchStatsAlltimeScope() async throws {
+        let base = try requireBaseURL()
+        let (client, recorder) = makeClient(url: base, body: Fixtures.statsMinimal)
+        _ = try await client.fetchStats(scope: .alltime)
+        let request = try #require(recorder.requests.first)
+        #expect(request.url?.absoluteString == "http://192.168.1.20:8000/admin/api/stats?scope=alltime")
     }
 
     @Test("fetchActivity requests activity and decodes")
@@ -54,7 +63,7 @@ struct OMLXHTTPClientTests {
     func normalizesBaseURL() async throws {
         let messy = try #require(URL(string: "http://192.168.1.20:8000/admin/some/page/"))
         let (client, recorder) = makeClient(url: messy, body: Fixtures.statsMinimal)
-        _ = try await client.fetchStats()
+        _ = try await client.fetchStats(scope: .session)
         let request = try #require(recorder.requests.first)
         #expect(request.url?.absoluteString == "http://192.168.1.20:8000/admin/api/stats?scope=session")
     }
@@ -65,7 +74,7 @@ struct OMLXHTTPClientTests {
             throw URLError(.badURL)
         }
         do {
-            _ = try await client.fetchStats()
+            _ = try await client.fetchStats(scope: .session)
             Issue.record("Expected fetchStats to throw for a hostless URL")
         } catch let error as OMLXAdminError {
             #expect(error == .invalidURL("/relative/path"))
@@ -77,7 +86,7 @@ struct OMLXHTTPClientTests {
         let base = try requireBaseURL()
         let (client, _) = makeClient(url: base, status: status, body: #"{"detail":"Admin authentication required"}"#)
         do {
-            _ = try await client.fetchStats()
+            _ = try await client.fetchStats(scope: .session)
             Issue.record("Expected fetchStats to throw for status \(status)")
         } catch let error as OMLXAdminError {
             #expect(error == .unauthorized)
@@ -103,7 +112,7 @@ struct OMLXHTTPClientTests {
             throw URLError(.cannotConnectToHost)
         }
         do {
-            _ = try await client.fetchStats()
+            _ = try await client.fetchStats(scope: .session)
             Issue.record("Expected fetchStats to throw on a transport failure")
         } catch let error as OMLXAdminError {
             guard case .transport = error else {
@@ -120,7 +129,7 @@ struct OMLXHTTPClientTests {
         let body = #"{"total_requests": {"nested": true}, "api_key": "sk-secret-echo"}"#
         let (client, _) = makeClient(url: base, body: body)
         do {
-            _ = try await client.fetchStats()
+            _ = try await client.fetchStats(scope: .session)
             Issue.record("Expected fetchStats to throw on an undecodable body")
         } catch let error as OMLXAdminError {
             guard case let .decoding(description) = error else {
@@ -135,7 +144,7 @@ struct OMLXHTTPClientTests {
     func noKeySendsNoAuthorizationHeader(apiKey: String?) async throws {
         let base = try requireBaseURL()
         let (client, recorder) = makeClient(url: base, apiKey: apiKey, body: Fixtures.statsMinimal)
-        _ = try await client.fetchStats()
+        _ = try await client.fetchStats(scope: .session)
         let request = try #require(recorder.requests.first)
         #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
     }

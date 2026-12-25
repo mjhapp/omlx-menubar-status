@@ -26,6 +26,7 @@ struct OnlineContentView: View {
         let stats = monitor.snapshot?.stats
         let dash = Self.dash
         return VStack(alignment: .leading, spacing: 6) {
+            scopePicker
             statRow("Requests", stats?.totalRequests.map(StatusFormat.tokens) ?? dash)
             statRow(
                 "Tokens served",
@@ -68,6 +69,21 @@ struct OnlineContentView: View {
                 enginesDisclosure(engines)
             }
         }
+    }
+
+    /// Session vs. all-time counters; switching re-polls immediately.
+    private var scopePicker: some View {
+        Picker("Stats scope", selection: Binding(
+            get: { monitor.statsScope },
+            set: { monitor.setStatsScope($0) }
+        )) {
+            ForEach(StatsScope.allCases) { scope in
+                Text(scope.displayName).tag(scope)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
     }
 
     private func enginesDisclosure(_ engines: [EngineInfo]) -> some View {

@@ -8,15 +8,20 @@ import Foundation
 /// recorded for loop assertions.
 final class MockOMLXAdminAPI: OMLXAdminAPI, @unchecked Sendable {
     private let lock = NSLock()
-    private var statsHandler: (@Sendable () throws -> ServerStatsDTO)?
+    private var statsHandler: (@Sendable (StatsScope) throws -> ServerStatsDTO)?
     private var activityHandler: (@Sendable () throws -> ServerActivityDTO)?
     private var statsCalls = 0
     private var activityCalls = 0
+    private var recordedScopes: [StatsScope] = []
 
     var statsCallCount: Int { lock.withLock { statsCalls } }
     var activityCallCount: Int { lock.withLock { activityCalls } }
+    /// Every scope passed to `fetchStats`, in call order.
+    var recordedStatsScopes: [StatsScope] { lock.withLock { recordedScopes } }
 
-    func setStatsHandler(_ handler: @escaping @Sendable () throws -> ServerStatsDTO) {
+    func setStatsHandler(
+        _ handler: @escaping @Sendable (StatsScope) throws -> ServerStatsDTO
+    ) {
         lock.withLock { statsHandler = handler }
     }
 
@@ -24,15 +29,16 @@ final class MockOMLXAdminAPI: OMLXAdminAPI, @unchecked Sendable {
         lock.withLock { activityHandler = handler }
     }
 
-    func fetchStats() async throws -> ServerStatsDTO {
+    func fetchStats(scope: StatsScope) async throws -> ServerStatsDTO {
         let handler = lock.withLock {
             statsCalls += 1
+            recordedScopes.append(scope)
             return statsHandler
         }
         guard let handler else {
             throw OMLXAdminError.transport("No stats handler configured.")
         }
-        return try handler()
+        return try handler(scope)
     }
 
     func fetchActivity() async throws -> ServerActivityDTO {

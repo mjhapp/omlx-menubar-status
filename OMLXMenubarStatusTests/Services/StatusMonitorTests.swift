@@ -48,7 +48,7 @@ struct StatusMonitorTests {
         api.setActivityHandler {
             try decodeFixture(ServerActivityDTO.self, Fixtures.activityBusy)
         }
-        api.setStatsHandler {
+        api.setStatsHandler { _ in
             try decodeFixture(ServerStatsDTO.self, Fixtures.statsFull)
         }
         let clock = FakeClock()
@@ -80,7 +80,7 @@ struct StatusMonitorTests {
         api.setActivityHandler { throw OMLXAdminError.unauthorized }
         // The stats loop fails once, then stays quiet for an hour so the
         // activity loop's state is stable and observable.
-        api.setStatsHandler { throw OMLXAdminError.server(statusCode: 503) }
+        api.setStatsHandler { _ in throw OMLXAdminError.server(statusCode: 503) }
 
         let clock = FakeClock()
         let monitor = StatusMonitor(
@@ -109,7 +109,7 @@ struct StatusMonitorTests {
         api.setActivityHandler {
             try decodeFixture(ServerActivityDTO.self, Fixtures.activityIdle)
         }
-        api.setStatsHandler { throw OMLXAdminError.server(statusCode: 503) }
+        api.setStatsHandler { _ in throw OMLXAdminError.server(statusCode: 503) }
 
         let clock = FakeClock()
         let monitor = StatusMonitor(
@@ -143,7 +143,7 @@ struct StatusMonitorTests {
             }
             return try decodeFixture(ServerActivityDTO.self, Fixtures.activityIdle)
         }
-        api.setStatsHandler {
+        api.setStatsHandler { _ in
             try decodeFixture(ServerStatsDTO.self, Fixtures.statsMinimal)
         }
 
@@ -161,13 +161,39 @@ struct StatusMonitorTests {
         #expect(monitor.lastFailureMessage == nil)
     }
 
+    @Test("Switching the stats scope restarts polling with the new scope")
+    func statsScopeSwitch() async throws {
+        let api = MockOMLXAdminAPI()
+        api.setActivityHandler {
+            try decodeFixture(ServerActivityDTO.self, Fixtures.activityIdle)
+        }
+        api.setStatsHandler { _ in
+            try decodeFixture(ServerStatsDTO.self, Fixtures.statsMinimal)
+        }
+        let clock = FakeClock()
+        let monitor = makeMonitor(api: api, config: try configuredStore(), clock: clock)
+
+        monitor.restart()
+        try await waitFor("the first poll to arrive in session scope") {
+            api.recordedStatsScopes == [.session]
+        }
+
+        monitor.setStatsScope(.alltime)
+        try await waitFor("the restart to poll in all-time scope") {
+            api.recordedStatsScopes.last == .alltime
+        }
+        monitor.stop()
+
+        #expect(monitor.statsScope == .alltime)
+    }
+
     @Test("Restart replaces the running loops")
     func restartReplacesLoops() async throws {
         let api = MockOMLXAdminAPI()
         api.setActivityHandler {
             try decodeFixture(ServerActivityDTO.self, Fixtures.activityIdle)
         }
-        api.setStatsHandler {
+        api.setStatsHandler { _ in
             try decodeFixture(ServerStatsDTO.self, Fixtures.statsMinimal)
         }
         let config = try configuredStore()

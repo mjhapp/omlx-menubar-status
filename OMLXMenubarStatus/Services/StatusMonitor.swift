@@ -23,6 +23,8 @@ final class StatusMonitor {
     private(set) var connectionPhase: ConnectionPhase = .notConfigured
     /// Sensitive-information-free failure text, cleared on success.
     private(set) var lastFailureMessage: String?
+    /// Statistics window used for the stats endpoint.
+    private(set) var statsScope: StatsScope = .session
 
     private let apiKeyStore: any APIKeyStore
     private let configurationStore: any ServerConfigurationStore
@@ -87,6 +89,14 @@ final class StatusMonitor {
         }
     }
 
+    /// Switches the statistics window and restarts polling so the new
+    /// scope's data arrives on the next tick. No-op when unchanged.
+    func setStatsScope(_ scope: StatsScope) {
+        guard scope != statsScope else { return }
+        statsScope = scope
+        restart()
+    }
+
     /// Cancels both polling loops. Safe to call when nothing is running.
     func stop() {
         activityTask?.cancel()
@@ -110,7 +120,7 @@ final class StatusMonitor {
                 case .activity:
                     apply(activity: try await api.fetchActivity())
                 case .stats:
-                    apply(stats: try await api.fetchStats())
+                    apply(stats: try await api.fetchStats(scope: statsScope))
                 }
                 nextInterval = target == .activity
                     ? configurationStore.pollingInterval

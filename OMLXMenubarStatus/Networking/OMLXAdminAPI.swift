@@ -1,9 +1,27 @@
 import Foundation
 
+/// Statistics window passed to `GET /admin/api/stats`.
+enum StatsScope: String, CaseIterable, Sendable, Identifiable {
+    /// Counters for the current server session.
+    case session
+    /// Counters persisted across server restarts.
+    case alltime
+
+    var id: String { rawValue }
+
+    /// Label for the picker in the status window.
+    var displayName: String {
+        switch self {
+        case .session: "Session"
+        case .alltime: "All-time"
+        }
+    }
+}
+
 /// Read-only access to the oMLX admin endpoints this app polls.
 protocol OMLXAdminAPI: Sendable {
-    /// `GET /admin/api/stats?scope=session` — serving statistics.
-    func fetchStats() async throws -> ServerStatsDTO
+    /// `GET /admin/api/stats?scope=…` — serving statistics.
+    func fetchStats(scope: StatsScope) async throws -> ServerStatsDTO
     /// `GET /admin/api/activity` — loaded models and live activity.
     func fetchActivity() async throws -> ServerActivityDTO
 }

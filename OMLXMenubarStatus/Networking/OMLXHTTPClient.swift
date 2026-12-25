@@ -34,10 +34,10 @@ struct OMLXHTTPClient: OMLXAdminAPI {
 
     // MARK: - OMLXAdminAPI
 
-    func fetchStats() async throws -> ServerStatsDTO {
+    func fetchStats(scope: StatsScope) async throws -> ServerStatsDTO {
         let request = try makeRequest(
             path: "/admin/api/stats",
-            query: [URLQueryItem(name: "scope", value: "session")]
+            query: [URLQueryItem(name: "scope", value: scope.rawValue)]
         )
         let (data, response) = try await perform(request)
         return try decode(ServerStatsDTO.self, data: data, response: response)
