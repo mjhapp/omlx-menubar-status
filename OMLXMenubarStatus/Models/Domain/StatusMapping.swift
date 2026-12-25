@@ -60,6 +60,14 @@ extension ModelActivity {
         prefill = dto.prefilling?.first.map(PrefillProgress.init(dto:))
         generation = dto.generating?.first.map(GenerationProgress.init(dto:))
         engineActivities = (dto.activities ?? []).map(EngineActivity.init(dto:))
+        prefillCount = dto.prefilling?.count ?? 0
+        generatingCount = dto.generating?.count ?? 0
+        if let longest = dto.waiting?.max(by: {
+            ($0.elapsedSeconds ?? 0) < ($1.elapsedSeconds ?? 0)
+        }) {
+            longestWaitSeconds = longest.elapsedSeconds
+            longestWaitPosition = longest.queuePosition
+        }
         // The server only fills the size and load fields it can estimate;
         // prefer the actual size once the weights are on disk.
         sizeLabel = dto.actualSizeFormatted ?? dto.estimatedSizeFormatted
@@ -115,6 +123,7 @@ extension GenerationProgress {
         elapsedSeconds = dto.elapsedSeconds
         promptTokens = dto.promptTokens
         maxTokens = dto.maxTokens
+        lastActivityAgeSeconds = dto.lastActivityAgeSeconds
     }
 }
 

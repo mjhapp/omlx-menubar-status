@@ -59,6 +59,8 @@ struct StatusMappingTests {
         #expect(first.prefill?.etaSeconds == 0.42)
         #expect(first.generation?.generatedTokens == 512)
         #expect(first.waitingRequests == 1)
+        #expect(first.longestWaitSeconds == 2.5)
+        #expect(first.longestWaitPosition == 1)
 
         let second = try #require(activity.models.last)
         #expect(second.phase == .running)
@@ -87,6 +89,50 @@ struct StatusMappingTests {
         #expect(loading.estimatedTotalSeconds == 40.0)
         #expect(loading.remainingSeconds == 27.5)
         #expect(model.sizeLabel == "4.7GB")
+    }
+
+    @Test("Batch counts, longest wait, and stalls map through")
+    func batchCountAndStallMapping() {
+        let stalled = GeneratingRequestDTO(
+            requestId: "g1", elapsedSeconds: 12, generatedTokens: 512,
+            tokensPerSecond: 41, lastActivityAgeSeconds: 9.0
+        )
+        let flowing = GeneratingRequestDTO(
+            requestId: "g2", elapsedSeconds: 2, generatedTokens: 64,
+            tokensPerSecond: 32, lastActivityAgeSeconds: 0.1
+        )
+        let dto = ActiveModelDTO(
+            id: "m",
+            waiting: [
+                WaitingRequestDTO(requestId: "w1", queuePosition: 2, elapsedSeconds: 34.0),
+                WaitingRequestDTO(requestId: "w2", queuePosition: 1, elapsedSeconds: 8.0),
+            ],
+            prefilling: [PrefillRequestDTO(), PrefillRequestDTO()],
+            generating: [stalled, flowing]
+        )
+        let model = ModelActivity(dto: dto)
+
+        #expect(model.prefillCount == 2)
+        #expect(model.generatingCount == 2)
+        #expect(model.longestWaitSeconds == 34.0)
+        #expect(model.longestWaitPosition == 2)
+        // The displayed row is the most recent; it has gone quiet.
+        #expect(model.generation?.isStalled == true)
+    }
+
+    @Test("A fresh generating row is not stalled")
+    func freshRowNotStalled() {
+        let dto = ActiveModelDTO(
+            id: "m",
+            generating: [GeneratingRequestDTO(
+                requestId: "g1", lastActivityAgeSeconds: 0.2
+            )]
+        )
+        #expect(ModelActivity(dto: dto).generation?.isStalled == false)
+        // Missing age data never claims a stall.
+        #expect(ModelActivity(dto: ActiveModelDTO(
+            id: "m", generating: [GeneratingRequestDTO()]
+        )).generation?.isStalled == false)
     }
 
     @Test("Size label prefers the actual size, then the estimate")

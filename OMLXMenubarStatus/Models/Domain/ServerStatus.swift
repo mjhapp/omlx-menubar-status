@@ -65,6 +65,14 @@ struct ModelActivity: Equatable, Sendable, Identifiable {
     var generation: GenerationProgress?
     /// Engine-reported activity rows (non-scheduler engines).
     var engineActivities: [EngineActivity]
+    /// Concurrent prefill rows; batch serving runs several at once.
+    var prefillCount: Int = 0
+    /// Concurrent generating rows; batch serving runs several at once.
+    var generatingCount: Int = 0
+    /// Longest-waiting request's elapsed seconds, for the queue caption.
+    var longestWaitSeconds: Double? = nil
+    /// Queue position of the longest-waiting request.
+    var longestWaitPosition: Int? = nil
     /// Server-formatted weight size, for example "4.3GB".
     var sizeLabel: String? = nil
     /// Seconds until an unpinned model unloads from memory.
@@ -105,6 +113,16 @@ struct GenerationProgress: Equatable, Sendable {
     var elapsedSeconds: Double?
     var promptTokens: Int?
     var maxTokens: Int?
+    /// Seconds since the request last emitted a token.
+    var lastActivityAgeSeconds: Double? = nil
+
+    /// True once the server reports no token output for several seconds.
+    var isStalled: Bool {
+        guard let age = lastActivityAgeSeconds else { return false }
+        return age > Self.stallThresholdSeconds
+    }
+
+    static let stallThresholdSeconds: TimeInterval = 5
 }
 
 struct EngineActivity: Equatable, Sendable {

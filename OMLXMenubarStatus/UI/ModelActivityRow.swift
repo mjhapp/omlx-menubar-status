@@ -49,12 +49,9 @@ struct ModelActivityRow: View {
                 }
             case .generating:
                 if let generation = model.generation {
-                    Text(
-                        "\(StatusFormat.tokens(generation.generatedTokens ?? 0)) tokens"
-                            + rateSuffix(generation.tokensPerSecond)
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    Text(generatingText(generation))
+                        .font(.caption)
+                        .foregroundStyle(generation.isStalled ? .orange : .secondary)
                 }
             case .running:
                 if let activity = model.engineActivities.first {
@@ -65,7 +62,7 @@ struct ModelActivityRow: View {
                     .foregroundStyle(.secondary)
                 }
             case .waiting:
-                Text("Waiting × \(model.waitingRequests)")
+                Text(waitingText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             case .idle:
@@ -135,11 +132,34 @@ struct ModelActivityRow: View {
                     "\(StatusFormat.tokens(processed))/\(StatusFormat.tokens(total)) tokens"
                         + rateSuffix(prefill.tokensPerSecond)
                         + (prefill.etaSeconds.map { " · ETA \(StatusFormat.duration($0))" } ?? "")
+                        + (prefill.detail.map { " · \($0)" } ?? "")
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
         }
+    }
+
+    /// "512 tokens · 41.0 tok/s", with a batch count when several requests
+    /// generate at once and a stall warning when tokens stop flowing.
+    private func generatingText(_ generation: GenerationProgress) -> String {
+        var text = "\(StatusFormat.tokens(generation.generatedTokens ?? 0)) tokens"
+        if model.generatingCount > 1 {
+            text += " ×\(model.generatingCount)"
+        }
+        text += rateSuffix(generation.tokensPerSecond)
+        if generation.isStalled, let age = generation.lastActivityAgeSeconds {
+            text += " · stalled \(StatusFormat.duration(age))"
+        }
+        return text
+    }
+
+    private var waitingText: String {
+        var text = "Waiting × \(model.waitingRequests)"
+        if let longest = model.longestWaitSeconds {
+            text += " · longest \(StatusFormat.duration(longest))"
+        }
+        return text
     }
 
     private func rateSuffix(_ tokensPerSecond: Double?) -> String {
