@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import OMLXStatus
+@testable import OMLXMenubarStatus
 
 struct OMLXHTTPClientTests {
     private let baseURLString = "http://192.168.1.20:8000"

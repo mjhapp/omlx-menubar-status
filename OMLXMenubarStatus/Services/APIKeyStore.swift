@@ -14,7 +14,7 @@ struct KeychainAPIKeyStore: APIKeyStore {
     private let account: String
 
     init(
-        service: String = "com.marshallhapp.OMLXStatus.apiKey",
+        service: String = "com.marshallhapp.OMLXMenubarStatus.apiKey",
         account: String = "server"
     ) {
         self.service = service

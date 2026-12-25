@@ -1,6 +1,6 @@
 import Foundation
 
-@testable import OMLXStatus
+@testable import OMLXMenubarStatus
 
 // MARK: - API mocks
 

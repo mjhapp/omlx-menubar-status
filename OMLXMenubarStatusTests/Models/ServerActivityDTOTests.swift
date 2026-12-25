@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import OMLXStatus
+@testable import OMLXMenubarStatus
 
 struct ServerActivityDTOTests {
     @Test("Decodes busy activity with waiting, prefill, and generate rows")

@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct OMLXStatusApp: App {
+struct OMLXMenubarStatusApp: App {
     private let configurationStore: any ServerConfigurationStore
     private let apiKeyStore: any APIKeyStore
     @State private var monitor: StatusMonitor

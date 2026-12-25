@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import OMLXStatus
+@testable import OMLXMenubarStatus
 
 struct StatusMappingTests {
     @Test("Stats map to the domain model")

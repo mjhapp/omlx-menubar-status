@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import OMLXStatus
+@testable import OMLXMenubarStatus
 
 struct UserDefaultsConfigurationStoreTests {
     private struct Defaults {
@@ -10,7 +10,7 @@ struct UserDefaultsConfigurationStoreTests {
     }
 
     private func makeDefaults() throws -> Defaults {
-        let suiteName = "OMLXStatusTests.\(UUID().uuidString)"
+        let suiteName = "OMLXMenubarStatusTests.\(UUID().uuidString)"
         let store = try #require(UserDefaults(suiteName: suiteName))
         return Defaults(suiteName: suiteName, store: store)
     }

@@ -1,6 +1,6 @@
 import Foundation
 
-@testable import OMLXStatus
+@testable import OMLXMenubarStatus
 
 /// Recorded oMLX admin API payloads, trimmed to relevant fields and shaped
 /// after the server's `routes.py` / `server_metrics.py` responses.

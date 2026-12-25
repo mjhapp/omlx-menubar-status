@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import OMLXStatus
+@testable import OMLXMenubarStatus
 
 /// Records restart calls from the settings form.
 @MainActor

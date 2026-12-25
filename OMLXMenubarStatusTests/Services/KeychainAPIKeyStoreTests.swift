@@ -1,11 +1,11 @@
 import Foundation
 import Testing
 
-@testable import OMLXStatus
+@testable import OMLXMenubarStatus
 
 struct KeychainAPIKeyStoreTests {
     private func makeStore() -> KeychainAPIKeyStore {
-        KeychainAPIKeyStore(service: "OMLXStatusTests.\(UUID().uuidString)")
+        KeychainAPIKeyStore(service: "OMLXMenubarStatusTests.\(UUID().uuidString)")
     }
 
     @Test("Keys round-trip through the Keychain, including overwrite")

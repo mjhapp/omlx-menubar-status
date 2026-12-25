@@ -1,4 +1,4 @@
-name: OMLXStatus
+name: OMLXMenubarStatus
 options:
   bundleIdPrefix: com.marshallhapp
   deploymentTarget:
@@ -13,56 +13,56 @@ settings:
     ENABLE_HARDENED_RUNTIME: YES
     DEAD_CODE_STRIPPING: YES
 targets:
-  OMLXStatus:
+  OMLXMenubarStatus:
     type: application
     platform: macOS
     sources:
-      - path: OMLXStatus
+      - path: OMLXMenubarStatus
     info:
-      path: OMLXStatus/Info.plist
+      path: OMLXMenubarStatus/Info.plist
       properties:
-        CFBundleDisplayName: OMLX Status
+        CFBundleDisplayName: OMLX Menubar Status
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
     entitlements:
-      path: OMLXStatus/OMLXStatus.entitlements
+      path: OMLXMenubarStatus/OMLXMenubarStatus.entitlements
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.marshallhapp.OMLXStatus
+        PRODUCT_BUNDLE_IDENTIFIER: com.marshallhapp.OMLXMenubarStatus
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "-"
         ENABLE_PREVIEWS: YES
-  OMLXStatusTests:
+  OMLXMenubarStatusTests:
     type: bundle.unit-test
     platform: macOS
     sources:
-      - path: OMLXStatusTests
+      - path: OMLXMenubarStatusTests
     dependencies:
-      - target: OMLXStatus
+      - target: OMLXMenubarStatus
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.marshallhapp.OMLXStatusTests
+        PRODUCT_BUNDLE_IDENTIFIER: com.marshallhapp.OMLXMenubarStatusTests
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "-"
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/OMLXStatus.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/OMLXStatus"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/OMLXMenubarStatus.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/OMLXMenubarStatus"
         BUNDLE_LOADER: "$(TEST_HOST)"
 schemes:
-  OMLXStatus:
+  OMLXMenubarStatus:
     build:
       targets:
-        OMLXStatus: all
-        OMLXStatusTests: [running, testing, profiling, analyzing, archiving]
+        OMLXMenubarStatus: all
+        OMLXMenubarStatusTests: [running, testing, profiling, analyzing, archiving]
     run:
       config: Debug
     test:
       config: Debug
       targets:
-        - OMLXStatusTests
+        - OMLXMenubarStatusTests
     profile:
       config: Release
     analyze:

@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import OMLXStatus
+@testable import OMLXMenubarStatus
 
 struct ServerStatsDTOTests {
     @Test("Decodes the full stats payload")

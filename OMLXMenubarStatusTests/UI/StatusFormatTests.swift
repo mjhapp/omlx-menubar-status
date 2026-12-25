@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import OMLXStatus
+@testable import OMLXMenubarStatus
 
 struct StatusFormatTests {
     @Test("Tokens per second keeps one decimal")
