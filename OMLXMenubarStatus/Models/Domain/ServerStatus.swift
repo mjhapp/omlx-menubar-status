@@ -23,7 +23,6 @@ struct ServerStats: Equatable, Sendable {
     var totalWaitingRequests: Int?
     var memory: MemoryUsage?
     var ssdCache: SSDCacheUsage?
-    var engines: [EngineInfo] = []
 }
 
 /// Aggregate SSD prefix-cache footprint.
@@ -33,14 +32,6 @@ struct SSDCacheUsage: Equatable, Sendable {
     /// Configured budget; nil when the server reports none.
     var diskMaxBytes: Int?
     var isUnavailable: Bool
-}
-
-/// One installed inference engine package.
-struct EngineInfo: Equatable, Sendable, Identifiable {
-    /// Package name, e.g. "mlx-lm".
-    var id: String
-    var version: String?
-    var commit: String?
 }
 
 /// Static hardware description of the server's machine, fetched once.

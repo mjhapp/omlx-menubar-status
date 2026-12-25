@@ -104,9 +104,6 @@ struct OnlineContentView: View {
                         ?? stats?.totalWaitingRequests
                 )
             )
-            if let engines = stats?.engines, !engines.isEmpty {
-                enginesDisclosure(engines)
-            }
         }
     }
 
@@ -123,25 +120,6 @@ struct OnlineContentView: View {
         .pickerStyle(.segmented)
         .labelsHidden()
         .controlSize(.small)
-    }
-
-    private func enginesDisclosure(_ engines: [EngineInfo]) -> some View {
-        DisclosureGroup("Engines") {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(engines) { engine in
-                    HStack {
-                        Text(engine.id)
-                            .foregroundStyle(.secondary)
-                        Spacer(minLength: 12)
-                        Text(engine.versionLabel)
-                            .monospacedDigit()
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            .padding(.top, 4)
-        }
-        .font(.caption)
     }
 
     private static func tokenPair(_ prompt: Int?, completion: Int?) -> String {
@@ -261,13 +239,3 @@ struct OnlineContentView: View {
         .preferredColorScheme(.dark)
 }
 #endif
-
-private extension EngineInfo {
-    /// "v0.30.2 · abc1234" style label; either part may be missing.
-    var versionLabel: String {
-        var parts: [String] = []
-        if let version { parts.append("v\(version)") }
-        if let commit, !commit.isEmpty { parts.append(String(commit.prefix(7))) }
-        return parts.isEmpty ? "—" : parts.joined(separator: " · ")
-    }
-}

@@ -32,11 +32,8 @@ struct ServerStatsDTOTests {
         #expect(cache.totalNumFiles == 312)
         #expect(cache.diskMaxBytes == 53_687_091_200)
         #expect(cache.ssdCacheUnavailable == false)
-
-        let engines = try #require(dto.engines)
-        #expect(engines["mlx"]?.version == "0.31.1")
-        #expect(engines["mlx"]?.commit == "abc1234")
-        #expect(engines["mlx-lm"]?.commit == nil)
+        // The fixture still carries an `engines` block; the DTO declares no
+        // such field, so decoding ignores it.
     }
 
     @Test("Missing fields decode as nil")

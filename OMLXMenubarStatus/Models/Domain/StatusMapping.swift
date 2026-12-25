@@ -24,15 +24,6 @@ extension ServerStats {
                 isUnavailable: cache.ssdCacheUnavailable ?? false
             )
         }
-        engines = (dto.engines ?? [:])
-            .map { key, value in
-                EngineInfo(
-                    id: value.name ?? key,
-                    version: value.version,
-                    commit: value.commit
-                )
-            }
-            .sorted { $0.id < $1.id }
     }
 }
 

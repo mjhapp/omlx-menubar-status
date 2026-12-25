@@ -23,8 +23,6 @@ struct ServerStatsDTO: Codable, Sendable, Equatable {
     var activeModels: ActiveModelsDTO?
     /// SSD prefix-cache observability.
     var runtimeCache: RuntimeCacheDTO?
-    /// Installed engine packages keyed by package name, e.g. "mlx-lm".
-    var engines: [String: EngineInfoDTO]?
 }
 
 /// Aggregate SSD prefix-cache usage from the `runtime_cache` block.
@@ -34,11 +32,4 @@ struct RuntimeCacheDTO: Codable, Sendable, Equatable {
     /// Configured cache budget; 0 or nil when unlimited.
     var diskMaxBytes: Int?
     var ssdCacheUnavailable: Bool?
-}
-
-/// One installed inference engine package from the `engines` block.
-struct EngineInfoDTO: Codable, Sendable, Equatable {
-    var name: String?
-    var version: String?
-    var commit: String?
 }
