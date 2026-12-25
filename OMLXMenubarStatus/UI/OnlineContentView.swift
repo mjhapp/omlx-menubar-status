@@ -12,6 +12,9 @@ struct OnlineContentView: View {
             if let models = monitor.snapshot?.activity?.models, !models.isEmpty {
                 modelsSection(models)
             }
+            if !fleet.isEmpty {
+                ServerFleetGrid(entries: fleet)
+            }
             if let summary = monitor.deviceInfo?.summaryLabel {
                 deviceFooter(summary)
             }
@@ -74,6 +77,14 @@ struct OnlineContentView: View {
     private static func queueText(active: Int?, waiting: Int?) -> String {
         guard let active, let waiting else { return dash }
         return "\(active) / \(waiting)"
+    }
+
+    private var fleet: [ServerFleetEntry] {
+        ServerFleet.entries(
+            endpointURL: monitor.endpointURL,
+            phase: monitor.connectionPhase,
+            liveGenerationRate: monitor.snapshot?.activity?.liveGenerationRate
+        )
     }
 
     // MARK: - Models

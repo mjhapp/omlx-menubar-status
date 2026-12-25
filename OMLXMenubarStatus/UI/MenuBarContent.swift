@@ -150,18 +150,33 @@ struct MenuBarContent: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 12) {
-            Button("Settings…") { onOpenSettings() }
-                .keyboardShortcut(",", modifiers: .command)
-            Spacer()
-            Button("Refresh") { monitor.restart() }
-            Button("Quit") { NSApplication.shared.terminate(nil) }
-                .keyboardShortcut("q")
+        HStack(spacing: DashboardTheme.spaceXS) {
+            Button(action: onOpenSettings) {
+                Image(systemName: "gearshape")
+            }
+            .help("Settings…")
+            .keyboardShortcut(",", modifiers: .command)
+            .accessibilityLabel("Settings")
+
+            Button { monitor.restart() } label: {
+                Image(systemName: "arrow.clockwise")
+            }
+            .help("Refresh")
+            .accessibilityLabel("Refresh")
+
+            Button { NSApplication.shared.terminate(nil) } label: {
+                Image(systemName: "power")
+            }
+            .help("Quit")
+            .keyboardShortcut("q")
+            .accessibilityLabel("Quit")
+
+            Spacer(minLength: 0)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.bordered)
         .controlSize(.small)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, DashboardTheme.spaceS)
+        .padding(.vertical, DashboardTheme.spaceXS + 2)
     }
 }
 
