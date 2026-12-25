@@ -1,0 +1,109 @@
+import Foundation
+
+@testable import OMLXStatus
+
+// MARK: - API mocks
+
+/// Programmable `OMLXAdminAPI` double. Handlers may throw; call counts are
+/// recorded for loop assertions.
+final class MockOMLXAdminAPI: OMLXAdminAPI, @unchecked Sendable {
+    private let lock = NSLock()
+    private var statsHandler: (@Sendable () throws -> ServerStatsDTO)?
+    private var activityHandler: (@Sendable () throws -> ServerActivityDTO)?
+    private var statsCalls = 0
+    private var activityCalls = 0
+
+    var statsCallCount: Int { lock.withLock { statsCalls } }
+    var activityCallCount: Int { lock.withLock { activityCalls } }
+
+    func setStatsHandler(_ handler: @escaping @Sendable () throws -> ServerStatsDTO) {
+        lock.withLock { statsHandler = handler }
+    }
+
+    func setActivityHandler(_ handler: @escaping @Sendable () throws -> ServerActivityDTO) {
+        lock.withLock { activityHandler = handler }
+    }
+
+    func fetchStats() async throws -> ServerStatsDTO {
+        let handler = lock.withLock {
+            statsCalls += 1
+            return statsHandler
+        }
+        guard let handler else {
+            throw OMLXAdminError.transport("No stats handler configured.")
+        }
+        return try handler()
+    }
+
+    func fetchActivity() async throws -> ServerActivityDTO {
+        let handler = lock.withLock {
+            activityCalls += 1
+            return activityHandler
+        }
+        guard let handler else {
+            throw OMLXAdminError.transport("No activity handler configured.")
+        }
+        return try handler()
+    }
+}
+
+/// In-memory `APIKeyStore` double.
+final class MockAPIKeyStore: APIKeyStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var key: String?
+
+    func currentKey() throws -> String? { lock.withLock { key } }
+    func save(_ key: String) throws { lock.withLock { self.key = key } }
+    func delete() throws { lock.withLock { key = nil } }
+}
+
+/// In-memory `ServerConfigurationStore` double.
+final class MockConfigurationStore: ServerConfigurationStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var storedURL: URL?
+    private var storedInterval: TimeInterval = 2
+
+    var endpointURL: URL? {
+        get { lock.withLock { storedURL } }
+        set { lock.withLock { storedURL = newValue } }
+    }
+
+    var pollingInterval: TimeInterval { lock.withLock { storedInterval } }
+
+    func setEndpointURL(_ url: URL?) { lock.withLock { storedURL = url } }
+    func setPollingInterval(_ interval: TimeInterval) {
+        lock.withLock { storedInterval = interval }
+    }
+}
+
+// MARK: - Time mocks
+
+/// Records sleep intervals and never actually waits.
+final class FakeClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recorded: [TimeInterval] = []
+
+    var sleeps: [TimeInterval] { lock.withLock { recorded } }
+
+    /// Returns the `StatusMonitor` sleep seam, recording every interval.
+    func makeSleep() -> @Sendable (TimeInterval) async throws -> Void {
+        { interval in
+            self.lock.withLock { self.recorded.append(interval) }
+        }
+    }
+}
+
+/// Lock-protected counter for "fail the first N calls" test scripts.
+final class CallCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    func incrementAndGet() -> Int {
+        lock.withLock {
+            count += 1
+            return count
+        }
+    }
+
+    var value: Int { lock.withLock { count } }
+}

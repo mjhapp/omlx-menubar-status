@@ -1,0 +1,167 @@
+import Foundation
+import Observation
+import os
+
+/// Drives the polling loops and publishes the current server state.
+///
+/// - The activity endpoint is polled every configured interval (default 2 s).
+/// - The stats endpoint is polled every 5 s.
+/// - Any failure backs off for 10 s and moves `connectionPhase` to
+///   `.unauthorized` or `.offline`.
+///
+/// All polling runs in child tasks of the main actor, so published state
+/// only changes on the main actor and views can read it directly.
+@Observable
+@MainActor
+final class StatusMonitor {
+    static let defaultStatsInterval: TimeInterval = 5
+    static let defaultFailureBackoff: TimeInterval = 10
+
+    /// Latest merged view of both endpoints, if anything has arrived yet.
+    private(set) var snapshot: ServerSnapshot?
+    /// Reachability / auth state driving the menubar icon and color.
+    private(set) var connectionPhase: ConnectionPhase = .notConfigured
+    /// Sensitive-information-free failure text, cleared on success.
+    private(set) var lastFailureMessage: String?
+
+    private let apiKeyStore: any APIKeyStore
+    private let configurationStore: any ServerConfigurationStore
+    private let makeAPI: @Sendable (URL, String?) throws -> any OMLXAdminAPI
+    private let sleep: @Sendable (TimeInterval) async throws -> Void
+    private let statsInterval: TimeInterval
+    private let failureBackoff: TimeInterval
+
+    private var activityTask: Task<Void, Never>?
+    private var statsTask: Task<Void, Never>?
+
+    init(
+        apiKeyStore: any APIKeyStore,
+        configurationStore: any ServerConfigurationStore,
+        makeAPI: @escaping @Sendable (URL, String?) throws -> any OMLXAdminAPI = { url, apiKey in
+            OMLXHTTPClient(baseURL: url, apiKey: apiKey)
+        },
+        sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { interval in
+            try await Task.sleep(nanoseconds: UInt64(max(0, interval) * 1_000_000_000))
+        },
+        statsInterval: TimeInterval = StatusMonitor.defaultStatsInterval,
+        failureBackoff: TimeInterval = StatusMonitor.defaultFailureBackoff
+    ) {
+        self.apiKeyStore = apiKeyStore
+        self.configurationStore = configurationStore
+        self.makeAPI = makeAPI
+        self.sleep = sleep
+        self.statsInterval = statsInterval
+        self.failureBackoff = failureBackoff
+    }
+
+    /// Re-reads configuration and restarts both polling loops. Call after
+    /// any settings change (URL, polling interval, or API key).
+    func restart() {
+        stop()
+        guard let endpoint = configurationStore.endpointURL else {
+            connectionPhase = .notConfigured
+            return
+        }
+
+        let api: any OMLXAdminAPI
+        do {
+            api = try makeAPI(endpoint, try apiKeyStore.currentKey())
+        } catch {
+            Logger.omlxStatus.error("Polling not started; server credentials are unavailable.")
+            connectionPhase = .offline
+            lastFailureMessage = "Server credentials are unavailable."
+            return
+        }
+
+        connectionPhase = .offline
+        activityTask = Task { [weak self] in
+            await self?.runLoop(target: .activity, api: api)
+        }
+        statsTask = Task { [weak self] in
+            await self?.runLoop(target: .stats, api: api)
+        }
+    }
+
+    /// Cancels both polling loops. Safe to call when nothing is running.
+    func stop() {
+        activityTask?.cancel()
+        statsTask?.cancel()
+        activityTask = nil
+        statsTask = nil
+    }
+
+    // MARK: - Polling loops
+
+    private enum PollTarget {
+        case activity
+        case stats
+    }
+
+    private func runLoop(target: PollTarget, api: any OMLXAdminAPI) async {
+        while !Task.isCancelled {
+            var nextInterval: TimeInterval
+            do {
+                switch target {
+                case .activity:
+                    apply(activity: try await api.fetchActivity())
+                case .stats:
+                    apply(stats: try await api.fetchStats())
+                }
+                nextInterval = target == .activity
+                    ? configurationStore.pollingInterval
+                    : statsInterval
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                recordFailure(error)
+                nextInterval = failureBackoff
+            }
+            guard await sleepOrCancelled(nextInterval) else { return }
+        }
+    }
+
+    /// Sleeps for `interval`, returning false if the task was cancelled.
+    private func sleepOrCancelled(_ interval: TimeInterval) async -> Bool {
+        do {
+            try await sleep(max(0, interval))
+            return !Task.isCancelled
+        } catch {
+            return false
+        }
+    }
+
+    // MARK: - State application
+
+    private func apply(activity dto: ServerActivityDTO) {
+        connectionPhase = .online
+        lastFailureMessage = nil
+        snapshot = ServerSnapshot(
+            stats: snapshot?.stats,
+            activity: ServerActivity(dto: dto),
+            updatedAt: .now
+        )
+    }
+
+    private func apply(stats dto: ServerStatsDTO) {
+        connectionPhase = .online
+        lastFailureMessage = nil
+        snapshot = ServerSnapshot(
+            stats: ServerStats(dto: dto),
+            activity: snapshot?.activity,
+            updatedAt: .now
+        )
+    }
+
+    private func recordFailure(_ error: any Error) {
+        if case OMLXAdminError.unauthorized = error {
+            connectionPhase = .unauthorized
+        } else {
+            connectionPhase = .offline
+        }
+        let message = (error as? OMLXAdminError)?.statusMessage
+            ?? "Can't reach the server."
+        lastFailureMessage = message
+        Logger.omlxStatus.debug("Polling failed: \(message, privacy: .private)")
+    }
+}

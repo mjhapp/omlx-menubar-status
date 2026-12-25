@@ -26,3 +26,26 @@ enum OMLXAdminError: Error, Equatable, Sendable {
     /// The body did not decode into the expected shape.
     case decoding(String)
 }
+
+extension OMLXAdminError {
+    /// Short, user-facing description for the status view.
+    ///
+    /// Never includes associated values from transport or decoding failures:
+    /// response bodies can carry the server's API key in plain text.
+    var statusMessage: String {
+        switch self {
+        case .invalidURL:
+            "The server URL is not valid."
+        case .unauthorized:
+            "The server rejected the API key."
+        case .server(let statusCode):
+            "The server returned HTTP \(statusCode)."
+        case .transport:
+            "Can't reach the server."
+        case .invalidResponse:
+            "The server sent an unexpected response."
+        case .decoding:
+            "The server sent data this app can't read."
+        }
+    }
+}
