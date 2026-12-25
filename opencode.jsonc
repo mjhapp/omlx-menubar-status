@@ -1,0 +1,14 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    // Builds and tests can run for minutes; the default request timeout is far too short.
+    "timeout": { "startup": 30000, "execution": 900000 },
+    "servers": {
+      // Bridges to the running Xcode (open the project in Xcode first). opencode starts and stops it.
+      "xcode-tools": {
+        "type": "local",
+        "command": ["xcrun", "mcpbridge"]
+      }
+    }
+  }
+}
