@@ -24,23 +24,28 @@ final class SettingsFormModel {
     var apiKeyInput: String = ""
     var pollingIntervalInput: TimeInterval
     private(set) var hasStoredAPIKey: Bool
+    private(set) var launchAtLoginEnabled: Bool
     private(set) var outcome: Outcome = .idle
 
     private let configurationStore: any ServerConfigurationStore
     private let apiKeyStore: any APIKeyStore
     private let monitorControl: any MonitorReloader
+    private let loginItems: any LoginItemAccess
 
     init(
         configurationStore: any ServerConfigurationStore,
         apiKeyStore: any APIKeyStore,
-        monitorControl: any MonitorReloader
+        monitorControl: any MonitorReloader,
+        loginItems: any LoginItemAccess = SMAppServiceLoginItem()
     ) {
         self.configurationStore = configurationStore
         self.apiKeyStore = apiKeyStore
         self.monitorControl = monitorControl
+        self.loginItems = loginItems
         endpointInput = configurationStore.endpointURL?.absoluteString ?? ""
         pollingIntervalInput = configurationStore.pollingInterval
         hasStoredAPIKey = ((try? apiKeyStore.currentKey())?.isEmpty == false)
+        launchAtLoginEnabled = loginItems.isEnabled
     }
 
     /// Validates and persists the form, then reconnects the monitor.
@@ -83,6 +88,18 @@ final class SettingsFormModel {
             outcome = .saved
         } catch {
             outcome = .failed("Couldn't remove the API key from the Keychain.")
+        }
+    }
+
+    /// Toggles launch at login immediately; the change takes effect
+    /// without needing "Save & Reconnect".
+    func setLaunchAtLogin(_ enabled: Bool) {
+        do {
+            try loginItems.setEnabled(enabled)
+            launchAtLoginEnabled = enabled
+            outcome = .saved
+        } catch {
+            outcome = .failed("Couldn't change the launch at login setting.")
         }
     }
 

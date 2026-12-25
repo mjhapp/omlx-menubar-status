@@ -26,6 +26,10 @@ struct SettingsView: View {
                     )
                 }
                 .accessibilityLabel("Polling interval")
+                Toggle("Launch at login", isOn: Binding(
+                    get: { model.launchAtLoginEnabled },
+                    set: { model.setLaunchAtLogin($0) }
+                ))
             }
 
             Section {

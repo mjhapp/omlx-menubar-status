@@ -18,7 +18,8 @@ struct OMLXMenubarStatusApp: App {
             SettingsFormModel(
                 configurationStore: configuration,
                 apiKeyStore: keys,
-                monitorControl: monitor
+                monitorControl: monitor,
+                loginItems: SMAppServiceLoginItem()
             )
         }
         configurationStore = configuration

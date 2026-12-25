@@ -93,6 +93,25 @@ final class FakeClock: @unchecked Sendable {
     }
 }
 
+/// In-memory `LoginItemAccess` double.
+final class MockLoginItemAccess: LoginItemAccess, @unchecked Sendable {
+    private let lock = NSLock()
+    private var enabled: Bool
+    private var failure: Error?
+
+    init(enabled: Bool = false, failure: Error? = nil) {
+        self.enabled = enabled
+        self.failure = failure
+    }
+
+    var isEnabled: Bool { lock.withLock { enabled } }
+
+    func setEnabled(_ enabled: Bool) throws {
+        if let failure { throw failure }
+        lock.withLock { self.enabled = enabled }
+    }
+}
+
 /// Lock-protected counter for "fail the first N calls" test scripts.
 final class CallCounter: @unchecked Sendable {
     private let lock = NSLock()
