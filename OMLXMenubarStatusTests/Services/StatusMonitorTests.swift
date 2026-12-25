@@ -187,6 +187,54 @@ struct StatusMonitorTests {
         #expect(monitor.statsScope == .alltime)
     }
 
+    @Test("Device info is fetched once per restart and keeps the phase online")
+    func deviceInfoFetchedOnce() async throws {
+        let api = MockOMLXAdminAPI()
+        api.setActivityHandler {
+            try decodeFixture(ServerActivityDTO.self, Fixtures.activityIdle)
+        }
+        api.setStatsHandler { _ in
+            try decodeFixture(ServerStatsDTO.self, Fixtures.statsMinimal)
+        }
+        api.setDeviceInfoHandler {
+            DeviceInfoDTO(chipName: "M5", chipVariant: "Max", memoryGb: 64, gpuCores: 40)
+        }
+        let clock = FakeClock()
+        let monitor = makeMonitor(api: api, config: try configuredStore(), clock: clock)
+
+        monitor.restart()
+        try await waitFor("device info to arrive") {
+            monitor.deviceInfo?.chipName == "M5"
+        }
+        // Let the busy polling loops run several more rounds; hardware info
+        // is static, so the fetch must not repeat.
+        try await waitFor("several activity polls") { api.activityCallCount > 5 }
+        #expect(api.deviceInfoCallCount == 1)
+        #expect(monitor.connectionPhase == .online)
+        monitor.stop()
+    }
+
+    @Test("Device info failure never changes the connection phase")
+    func deviceInfoFailureIsQuiet() async throws {
+        let api = MockOMLXAdminAPI()
+        api.setActivityHandler {
+            try decodeFixture(ServerActivityDTO.self, Fixtures.activityIdle)
+        }
+        api.setStatsHandler { _ in
+            try decodeFixture(ServerStatsDTO.self, Fixtures.statsMinimal)
+        }
+        api.setDeviceInfoHandler { throw OMLXAdminError.server(statusCode: 500) }
+        let clock = FakeClock()
+        let monitor = makeMonitor(api: api, config: try configuredStore(), clock: clock)
+
+        monitor.restart()
+        try await waitFor("activity to arrive") { monitor.snapshot?.activity != nil }
+        try await waitFor("several activity polls") { api.activityCallCount > 5 }
+        #expect(monitor.connectionPhase == .online)
+        #expect(monitor.deviceInfo == nil)
+        monitor.stop()
+    }
+
     @Test("Restart replaces the running loops")
     func restartReplacesLoops() async throws {
         let api = MockOMLXAdminAPI()

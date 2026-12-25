@@ -227,6 +227,18 @@ enum Fixtures {
     }
     """#
 
+    /// Real shape of `GET /admin/api/device-info`, including the
+    /// `owner_hash` device identifier the app must ignore.
+    static let deviceInfoFull = #"""
+    {
+      "chip_name": "M5",
+      "chip_variant": "Max",
+      "memory_gb": 64,
+      "gpu_cores": 40,
+      "owner_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+    """#
+
     static let activityEmpty = #"{"active_models": {"models": []}}"#
 
     static let activityBare = #"{}"#

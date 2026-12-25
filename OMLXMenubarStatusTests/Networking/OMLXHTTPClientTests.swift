@@ -59,6 +59,19 @@ struct OMLXHTTPClientTests {
         #expect(request.url?.absoluteString == "http://192.168.1.20:8000/admin/api/activity")
     }
 
+    @Test("fetchDeviceInfo requests the device endpoint and decodes")
+    func fetchDeviceInfo() async throws {
+        let base = try requireBaseURL()
+        let (client, recorder) = makeClient(url: base, body: Fixtures.deviceInfoFull)
+        let info = try await client.fetchDeviceInfo()
+        #expect(info.chipName == "M5")
+        #expect(info.memoryGb == 64)
+        #expect(info.gpuCores == 40)
+
+        let request = try #require(recorder.requests.first)
+        #expect(request.url?.absoluteString == "http://192.168.1.20:8000/admin/api/device-info")
+    }
+
     @Test("A stray path or trailing slash in the base URL is normalized away")
     func normalizesBaseURL() async throws {
         let messy = try #require(URL(string: "http://192.168.1.20:8000/admin/some/page/"))

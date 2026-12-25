@@ -18,6 +18,9 @@ struct OnlineContentView: View {
             if let models = monitor.snapshot?.activity?.models, !models.isEmpty {
                 modelsSection(models)
             }
+            if let summary = monitor.deviceInfo?.summaryLabel {
+                deviceFooter(summary)
+            }
         }
     }
 
@@ -233,6 +236,20 @@ struct OnlineContentView: View {
                 ModelActivityRow(model: model)
             }
         }
+    }
+
+    /// Quiet one-liner describing the server's machine, fetched once.
+    private func deviceFooter(_ summary: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "cpu")
+                .accessibilityHidden(true)
+            Text(summary)
+            Spacer(minLength: 0)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Server hardware: \(summary)")
     }
 }
 

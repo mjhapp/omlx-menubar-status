@@ -24,6 +24,8 @@ protocol OMLXAdminAPI: Sendable {
     func fetchStats(scope: StatsScope) async throws -> ServerStatsDTO
     /// `GET /admin/api/activity` — loaded models and live activity.
     func fetchActivity() async throws -> ServerActivityDTO
+    /// `GET /admin/api/device-info` — static hardware description.
+    func fetchDeviceInfo() async throws -> DeviceInfoDTO
 }
 
 /// Failure modes the status monitor reacts to.

@@ -10,12 +10,15 @@ final class MockOMLXAdminAPI: OMLXAdminAPI, @unchecked Sendable {
     private let lock = NSLock()
     private var statsHandler: (@Sendable (StatsScope) throws -> ServerStatsDTO)?
     private var activityHandler: (@Sendable () throws -> ServerActivityDTO)?
+    private var deviceInfoHandler: (@Sendable () throws -> DeviceInfoDTO)?
     private var statsCalls = 0
     private var activityCalls = 0
+    private var deviceInfoCalls = 0
     private var recordedScopes: [StatsScope] = []
 
     var statsCallCount: Int { lock.withLock { statsCalls } }
     var activityCallCount: Int { lock.withLock { activityCalls } }
+    var deviceInfoCallCount: Int { lock.withLock { deviceInfoCalls } }
     /// Every scope passed to `fetchStats`, in call order.
     var recordedStatsScopes: [StatsScope] { lock.withLock { recordedScopes } }
 
@@ -27,6 +30,10 @@ final class MockOMLXAdminAPI: OMLXAdminAPI, @unchecked Sendable {
 
     func setActivityHandler(_ handler: @escaping @Sendable () throws -> ServerActivityDTO) {
         lock.withLock { activityHandler = handler }
+    }
+
+    func setDeviceInfoHandler(_ handler: @escaping @Sendable () throws -> DeviceInfoDTO) {
+        lock.withLock { deviceInfoHandler = handler }
     }
 
     func fetchStats(scope: StatsScope) async throws -> ServerStatsDTO {
@@ -48,6 +55,17 @@ final class MockOMLXAdminAPI: OMLXAdminAPI, @unchecked Sendable {
         }
         guard let handler else {
             throw OMLXAdminError.transport("No activity handler configured.")
+        }
+        return try handler()
+    }
+
+    func fetchDeviceInfo() async throws -> DeviceInfoDTO {
+        let handler = lock.withLock {
+            deviceInfoCalls += 1
+            return deviceInfoHandler
+        }
+        guard let handler else {
+            throw OMLXAdminError.transport("No device-info handler configured.")
         }
         return try handler()
     }

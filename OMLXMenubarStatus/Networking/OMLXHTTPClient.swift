@@ -49,6 +49,12 @@ struct OMLXHTTPClient: OMLXAdminAPI {
         return try decode(ServerActivityDTO.self, data: data, response: response)
     }
 
+    func fetchDeviceInfo() async throws -> DeviceInfoDTO {
+        let request = try makeRequest(path: "/admin/api/device-info")
+        let (data, response) = try await perform(request)
+        return try decode(DeviceInfoDTO.self, data: data, response: response)
+    }
+
     // MARK: - Request plumbing
 
     private func perform(_ request: URLRequest) async throws -> (Data, URLResponse) {

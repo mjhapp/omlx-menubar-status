@@ -25,6 +25,8 @@ final class StatusMonitor {
     private(set) var lastFailureMessage: String?
     /// Statistics window used for the stats endpoint.
     private(set) var statsScope: StatsScope = .session
+    /// Static server hardware description, fetched once per restart.
+    private(set) var deviceInfo: DeviceInfo?
 
     private let apiKeyStore: any APIKeyStore
     private let configurationStore: any ServerConfigurationStore
@@ -35,6 +37,7 @@ final class StatusMonitor {
 
     private var activityTask: Task<Void, Never>?
     private var statsTask: Task<Void, Never>?
+    private var deviceInfoTask: Task<Void, Never>?
 
     init(
         apiKeyStore: any APIKeyStore,
@@ -47,7 +50,8 @@ final class StatusMonitor {
         },
         statsInterval: TimeInterval = StatusMonitor.defaultStatsInterval,
         failureBackoff: TimeInterval = StatusMonitor.defaultFailureBackoff,
-        initialState: (snapshot: ServerSnapshot, phase: ConnectionPhase)? = nil
+        initialState: (snapshot: ServerSnapshot, phase: ConnectionPhase)? = nil,
+        initialDeviceInfo: DeviceInfo? = nil
     ) {
         self.apiKeyStore = apiKeyStore
         self.configurationStore = configurationStore
@@ -59,6 +63,7 @@ final class StatusMonitor {
         // leaves this nil and lets polling populate it.
         snapshot = initialState?.snapshot
         connectionPhase = initialState?.phase ?? .notConfigured
+        deviceInfo = initialDeviceInfo
     }
 
     /// Re-reads configuration and restarts both polling loops. Call after
@@ -87,6 +92,9 @@ final class StatusMonitor {
         statsTask = Task { [weak self] in
             await self?.runLoop(target: .stats, api: api)
         }
+        deviceInfoTask = Task { [weak self] in
+            await self?.fetchDeviceInfoOnce(api: api)
+        }
     }
 
     /// Switches the statistics window and restarts polling so the new
@@ -97,15 +105,35 @@ final class StatusMonitor {
         restart()
     }
 
-    /// Cancels both polling loops. Safe to call when nothing is running.
+    /// Cancels both polling loops and the hardware fetch. Safe to call when
+    /// nothing is running.
     func stop() {
         activityTask?.cancel()
         statsTask?.cancel()
+        deviceInfoTask?.cancel()
         activityTask = nil
         statsTask = nil
+        deviceInfoTask = nil
     }
 
     // MARK: - Polling loops
+
+    /// Fetches the static hardware description once. Failures are quiet:
+    /// reachability is owned by the polling loops, and hardware info is
+    /// auxiliary, so it never moves `connectionPhase`.
+    private func fetchDeviceInfoOnce(api: any OMLXAdminAPI) async {
+        do {
+            let dto = try await api.fetchDeviceInfo()
+            guard !Task.isCancelled else { return }
+            deviceInfo = DeviceInfo(dto: dto)
+        } catch is CancellationError {
+            // Superseded by a newer restart.
+        } catch {
+            let message = (error as? OMLXAdminError)?.statusMessage
+                ?? "Device info unavailable."
+            Logger.omlxStatus.debug("Device info skipped: \(message, privacy: .private)")
+        }
+    }
 
     private enum PollTarget {
         case activity

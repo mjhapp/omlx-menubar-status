@@ -43,6 +43,27 @@ struct EngineInfo: Equatable, Sendable, Identifiable {
     var commit: String?
 }
 
+/// Static hardware description of the server's machine, fetched once.
+struct DeviceInfo: Equatable, Sendable {
+    var chipName: String?
+    var chipVariant: String?
+    var memoryGb: Int?
+    var gpuCores: Int?
+
+    /// "M5 Max · 40-core GPU · 64 GB"; nil when nothing is known.
+    var summaryLabel: String? {
+        var chip = chipName ?? ""
+        if let chipVariant, !chipVariant.isEmpty, chipVariant != "Base" {
+            chip += " \(chipVariant)"
+        }
+        var parts: [String] = []
+        if !chip.isEmpty { parts.append(chip) }
+        if let gpuCores { parts.append("\(gpuCores)-core GPU") }
+        if let memoryGb { parts.append("\(memoryGb) GB") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
 /// App-facing live activity for loaded models.
 struct ServerActivity: Equatable, Sendable {
     var models: [ModelActivity]

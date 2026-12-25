@@ -107,6 +107,17 @@ extension ModelActivity {
     }
 }
 
+// MARK: - Device info
+
+extension DeviceInfo {
+    init(dto: DeviceInfoDTO) {
+        chipName = dto.chipName
+        chipVariant = dto.chipVariant
+        memoryGb = dto.memoryGb
+        gpuCores = dto.gpuCores
+    }
+}
+
 // MARK: - Rows
 
 extension PrefillProgress {

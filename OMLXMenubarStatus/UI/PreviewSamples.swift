@@ -185,11 +185,18 @@ enum PreviewMonitors {
         phase: .offline
     )
 
-    static let busy = make(snapshot: PreviewSamples.busySnapshot, phase: .online)
+    static let busy = make(
+        snapshot: PreviewSamples.busySnapshot,
+        phase: .online,
+        deviceInfo: DeviceInfo(
+            chipName: "M5", chipVariant: "Max", memoryGb: 64, gpuCores: 40
+        )
+    )
 
     static func make(
         snapshot: ServerSnapshot,
-        phase: ConnectionPhase
+        phase: ConnectionPhase,
+        deviceInfo: DeviceInfo? = nil
     ) -> StatusMonitor {
         StatusMonitor(
             apiKeyStore: PreviewAPIKeyStore(),
@@ -198,7 +205,8 @@ enum PreviewMonitors {
                 throw OMLXAdminError.transport("Preview monitors do not poll.")
             },
             sleep: { _ in },
-            initialState: (snapshot: snapshot, phase: phase)
+            initialState: (snapshot: snapshot, phase: phase),
+            initialDeviceInfo: deviceInfo
         )
     }
 }
