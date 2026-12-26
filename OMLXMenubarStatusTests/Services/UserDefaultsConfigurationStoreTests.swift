@@ -66,4 +66,32 @@ struct UserDefaultsConfigurationStoreTests {
         store.setPollingInterval(0.01)
         #expect(store.pollingInterval == UserDefaultsConfigurationStore.minimumPollingInterval)
     }
+
+    @Test("The menubar metric defaults to off and round-trips")
+    func menuBarMetricRoundTrip() throws {
+        let defaults = try makeDefaults()
+        defer { defaults.store.removePersistentDomain(forName: defaults.suiteName) }
+        let store = UserDefaultsConfigurationStore(defaults: defaults.store)
+
+        #expect(store.menuBarMetric == .off)
+
+        store.setMenuBarMetric(.memoryPercent)
+        #expect(store.menuBarMetric == .memoryPercent)
+
+        store.setMenuBarMetric(.off)
+        #expect(store.menuBarMetric == .off)
+    }
+
+    @Test("A corrupt saved metric reads as off")
+    func corruptMetricFallsBackToOff() throws {
+        let defaults = try makeDefaults()
+        defer { defaults.store.removePersistentDomain(forName: defaults.suiteName) }
+        defaults.store.set(
+            "not-a-metric",
+            forKey: UserDefaultsConfigurationStore.Keys.menuBarMetric
+        )
+
+        let store = UserDefaultsConfigurationStore(defaults: defaults.store)
+        #expect(store.menuBarMetric == .off)
+    }
 }

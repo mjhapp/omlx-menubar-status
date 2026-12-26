@@ -1,11 +1,14 @@
 import Foundation
 
-/// User-editable server settings: endpoint URL and polling interval.
+/// User-editable server settings: endpoint URL, polling interval, and
+/// menubar metric.
 protocol ServerConfigurationStore: Sendable {
     var endpointURL: URL? { get }
     var pollingInterval: TimeInterval { get }
+    var menuBarMetric: MenuBarMetric { get }
     func setEndpointURL(_ url: URL?)
     func setPollingInterval(_ interval: TimeInterval)
+    func setMenuBarMetric(_ metric: MenuBarMetric)
 }
 
 /// UserDefaults-backed implementation. Only non-sensitive settings live
@@ -17,6 +20,7 @@ struct UserDefaultsConfigurationStore: ServerConfigurationStore {
     enum Keys {
         static let endpointURL = "server.endpointURL"
         static let pollingInterval = "server.pollingInterval"
+        static let menuBarMetric = "menubar.metric"
     }
 
     /// Apple documents `UserDefaults` as thread-safe; the box just makes
@@ -47,6 +51,20 @@ struct UserDefaultsConfigurationStore: ServerConfigurationStore {
             return Self.defaultPollingInterval
         }
         return saved
+    }
+
+    /// Unknown or corrupt values fall back to `.off`.
+    var menuBarMetric: MenuBarMetric {
+        guard let saved = defaults.string(forKey: Keys.menuBarMetric),
+              let metric = MenuBarMetric(rawValue: saved)
+        else {
+            return .off
+        }
+        return metric
+    }
+
+    func setMenuBarMetric(_ metric: MenuBarMetric) {
+        defaults.set(metric.rawValue, forKey: Keys.menuBarMetric)
     }
 
     func setEndpointURL(_ url: URL?) {

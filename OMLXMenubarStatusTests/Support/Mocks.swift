@@ -86,6 +86,7 @@ final class MockConfigurationStore: ServerConfigurationStore, @unchecked Sendabl
     private let lock = NSLock()
     private var storedURL: URL?
     private var storedInterval: TimeInterval = 2
+    private var storedMetric: MenuBarMetric = .off
 
     var endpointURL: URL? {
         get { lock.withLock { storedURL } }
@@ -93,10 +94,14 @@ final class MockConfigurationStore: ServerConfigurationStore, @unchecked Sendabl
     }
 
     var pollingInterval: TimeInterval { lock.withLock { storedInterval } }
+    var menuBarMetric: MenuBarMetric { lock.withLock { storedMetric } }
 
     func setEndpointURL(_ url: URL?) { lock.withLock { storedURL = url } }
     func setPollingInterval(_ interval: TimeInterval) {
         lock.withLock { storedInterval = interval }
+    }
+    func setMenuBarMetric(_ metric: MenuBarMetric) {
+        lock.withLock { storedMetric = metric }
     }
 }
 
