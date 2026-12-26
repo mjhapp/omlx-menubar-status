@@ -153,10 +153,15 @@ enum PreviewSamples {
 
 /// In-memory configuration for previews.
 final class PreviewConfigurationStore: ServerConfigurationStore {
-    var endpointURL: URL? { URL(string: "http://192.168.1.20:8000") }
+    var servers: [ServerConfig] {
+        guard let url = URL(string: "http://192.168.1.20:8000") else { return [] }
+        return [ServerConfig(endpointURL: url)]
+    }
+    func setServers(_ servers: [ServerConfig]) {}
+    var selectedServerID: String? { nil }
+    func setSelectedServerID(_ id: String?) {}
     var pollingInterval: TimeInterval { 2 }
     var menuBarMetric: MenuBarMetric { .off }
-    func setEndpointURL(_ url: URL?) {}
     func setPollingInterval(_ interval: TimeInterval) {}
     func setMenuBarMetric(_ metric: MenuBarMetric) {}
 }

@@ -43,7 +43,7 @@ final class SettingsFormModel {
         self.apiKeyStore = apiKeyStore
         self.monitorControl = monitorControl
         self.loginItems = loginItems
-        endpointInput = configurationStore.endpointURL?.absoluteString ?? ""
+        endpointInput = configurationStore.selectedServer?.endpointURL.absoluteString ?? ""
         pollingIntervalInput = configurationStore.pollingInterval
         menuBarMetricInput = configurationStore.menuBarMetric
         hasStoredAPIKey = ((try? apiKeyStore.currentKey())?.isEmpty == false)
@@ -58,9 +58,9 @@ final class SettingsFormModel {
                 outcome = .failed("Enter a full URL like http://192.168.1.20:8000")
                 return
             }
-            configurationStore.setEndpointURL(url)
+            updateSelectedServerURL(url)
         } else {
-            configurationStore.setEndpointURL(nil)
+            removeSelectedServer()
         }
         configurationStore.setPollingInterval(pollingIntervalInput)
         configurationStore.setMenuBarMetric(menuBarMetricInput)
@@ -104,6 +104,33 @@ final class SettingsFormModel {
         } catch {
             outcome = .failed("Couldn't change the launch at login setting.")
         }
+    }
+
+    /// Point the selected server at `url`, appending a new server when
+    /// none is configured. Interim behavior until the Settings server
+    /// list editor lands; keeps the single-server flow correct.
+    private func updateSelectedServerURL(_ url: URL) {
+        var servers = configurationStore.servers
+        if let selected = configurationStore.selectedServer,
+           let index = servers.firstIndex(where: { $0.id == selected.id })
+        {
+            servers[index].endpointURL = url
+            configurationStore.setServers(servers)
+            return
+        }
+        let server = ServerConfig(endpointURL: url)
+        servers.append(server)
+        configurationStore.setServers(servers)
+        configurationStore.setSelectedServerID(server.id)
+    }
+
+    /// Remove the selected server; the next server (if any) takes over.
+    private func removeSelectedServer() {
+        guard let selected = configurationStore.selectedServer else { return }
+        configurationStore.setServers(
+            configurationStore.servers.filter { $0.id != selected.id }
+        )
+        configurationStore.setSelectedServerID(nil)
     }
 
     private func validatedURL(_ string: String) -> URL? {

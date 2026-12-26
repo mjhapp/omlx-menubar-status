@@ -66,14 +66,14 @@ final class StatusMonitor {
         snapshot = initialState?.snapshot
         connectionPhase = initialState?.phase ?? .notConfigured
         deviceInfo = initialDeviceInfo
-        endpointURL = configurationStore.endpointURL
+        endpointURL = configurationStore.selectedServer?.endpointURL
     }
 
     /// Re-reads configuration and restarts both polling loops. Call after
     /// any settings change (URL, polling interval, or API key).
     func restart() {
         stop()
-        guard let endpoint = configurationStore.endpointURL else {
+        guard let endpoint = configurationStore.selectedServer?.endpointURL else {
             endpointURL = nil
             connectionPhase = .notConfigured
             return

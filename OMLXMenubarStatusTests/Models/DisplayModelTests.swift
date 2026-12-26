@@ -19,6 +19,25 @@ struct DisplayModelTests {
         #expect(ServerIdentity(url: url).displayName == expected)
     }
 
+    // MARK: - ServerConfig
+
+    @Test("A server's display name prefers the custom name, then the host")
+    func serverConfigDisplayName() throws {
+        let url = try #require(URL(string: "http://xcalibur:8000"))
+        #expect(ServerConfig(endpointURL: url).displayName == "xcalibur")
+        #expect(
+            ServerConfig(endpointURL: url, customName: "Lab box").displayName
+                == "Lab box"
+        )
+        // Blank custom names fall back to the host derivation.
+        #expect(
+            ServerConfig(endpointURL: url, customName: "   ").displayName
+                == "xcalibur"
+        )
+        let local = try #require(URL(string: "http://localhost:8000"))
+        #expect(ServerConfig(endpointURL: local).displayName == "localhost (local)")
+    }
+
     // MARK: - StatusPill
 
     @Test("Offline, unauthorized, and not-configured phases label directly")

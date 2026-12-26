@@ -84,24 +84,48 @@ final class MockAPIKeyStore: APIKeyStore, @unchecked Sendable {
 /// In-memory `ServerConfigurationStore` double.
 final class MockConfigurationStore: ServerConfigurationStore, @unchecked Sendable {
     private let lock = NSLock()
-    private var storedURL: URL?
+    private var storedServers: [ServerConfig] = []
+    private var storedSelectedID: String?
     private var storedInterval: TimeInterval = 2
     private var storedMetric: MenuBarMetric = .off
 
-    var endpointURL: URL? {
-        get { lock.withLock { storedURL } }
-        set { lock.withLock { storedURL = newValue } }
+    var servers: [ServerConfig] { lock.withLock { storedServers } }
+    func setServers(_ servers: [ServerConfig]) {
+        lock.withLock { self.storedServers = servers }
+    }
+
+    var selectedServerID: String? { lock.withLock { storedSelectedID } }
+    func setSelectedServerID(_ id: String?) {
+        lock.withLock { storedSelectedID = id }
     }
 
     var pollingInterval: TimeInterval { lock.withLock { storedInterval } }
     var menuBarMetric: MenuBarMetric { lock.withLock { storedMetric } }
 
-    func setEndpointURL(_ url: URL?) { lock.withLock { storedURL = url } }
     func setPollingInterval(_ interval: TimeInterval) {
         lock.withLock { storedInterval = interval }
     }
     func setMenuBarMetric(_ metric: MenuBarMetric) {
         lock.withLock { storedMetric = metric }
+    }
+
+    /// Test convenience for the single-server era: reads and writes the
+    /// first server's endpoint. Setting nil removes it.
+    var endpointURL: URL? {
+        get { lock.withLock { storedServers.first?.endpointURL } }
+        set {
+            lock.withLock {
+                if let newValue {
+                    if storedServers.isEmpty {
+                        storedServers = [ServerConfig(endpointURL: newValue)]
+                    } else {
+                        storedServers[0].endpointURL = newValue
+                    }
+                } else if !storedServers.isEmpty {
+                    storedServers.removeFirst()
+                }
+            }
+        }
     }
 }
 
