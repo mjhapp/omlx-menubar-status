@@ -11,8 +11,9 @@ struct SettingsWindowControllerTests {
             SettingsFormModel(
                 configurationStore: MockConfigurationStore(),
                 keyStoreFactory: MockServerAPIKeyStoreFactory(),
-                monitorControl: RecordingMonitorReloader()
-            )
+                monitorControl: RecordingMonitorReloader(),
+                appUpdater: MockAppUpdating()
+        )
         }
 
         controller.show()
@@ -30,8 +31,9 @@ struct SettingsWindowControllerTests {
             return SettingsFormModel(
                 configurationStore: MockConfigurationStore(),
                 keyStoreFactory: MockServerAPIKeyStoreFactory(),
-                monitorControl: RecordingMonitorReloader()
-            )
+                monitorControl: RecordingMonitorReloader(),
+                appUpdater: MockAppUpdating()
+        )
         }
 
         controller.show()

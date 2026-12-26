@@ -24,7 +24,8 @@ struct SettingsFormModelTests {
         let model = SettingsFormModel(
             configurationStore: config,
             keyStoreFactory: keys,
-            monitorControl: reloader
+            monitorControl: reloader,
+            appUpdater: MockAppUpdating()
         )
         return (model, config, keys, reloader)
     }

@@ -23,6 +23,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var coordinator: FleetCoordinator?
     private var settingsWindow: SettingsWindowController?
     private var statusController: StatusItemController?
+    // Retained for the app's lifetime: the Sparkle controller keeps its
+    // own state (and windows) and must not be deallocated.
+    private var appUpdater: SparkleAppUpdating?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let configuration = UserDefaultsConfigurationStore()
@@ -40,12 +43,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             configurationStore: configuration,
             keyStoreFactory: keyStoreFactory
         )
+        let appUpdater = SparkleAppUpdating()
         let settingsWindow = SettingsWindowController {
             SettingsFormModel(
                 configurationStore: configuration,
                 keyStoreFactory: keyStoreFactory,
                 monitorControl: coordinator,
-                loginItems: SMAppServiceLoginItem()
+                loginItems: SMAppServiceLoginItem(),
+                appUpdater: appUpdater
             )
         }
         let statusController = StatusItemController(
@@ -56,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.coordinator = coordinator
         self.settingsWindow = settingsWindow
         self.statusController = statusController
+        self.appUpdater = appUpdater
         coordinator.reload()
     }
 }

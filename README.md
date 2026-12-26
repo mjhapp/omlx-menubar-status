@@ -40,8 +40,10 @@ free to [buy me a coffee](http://buymeacoffee.com/_mjh_).  Otherwise, enjoy.
 2. Open the disk image and drag **OMLX Menubar Status** to your
    Applications folder.
 
-To update, download the newest release's DMG and drag the app over the
-installed copy — Finder offers to replace it.
+**Updating:** Sparkle checks for new builds automatically (it may prompt
+on the second launch) — or use **Settings → Check for Updates…**.
+Alternatively, download the newest release's DMG and drag the app over
+the installed copy.
 
 Official releases are signed with a Developer ID certificate and notarized
 by Apple — macOS opens them with no Gatekeeper warnings.

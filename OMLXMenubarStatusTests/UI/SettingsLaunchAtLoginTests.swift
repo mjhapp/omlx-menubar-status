@@ -15,7 +15,8 @@ struct SettingsLaunchAtLoginTests {
             configurationStore: MockConfigurationStore(),
             keyStoreFactory: MockServerAPIKeyStoreFactory(),
             monitorControl: reloader,
-            loginItems: loginItems
+            loginItems: loginItems,
+            appUpdater: MockAppUpdating()
         )
         return (model, reloader)
     }

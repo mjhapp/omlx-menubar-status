@@ -202,6 +202,16 @@ final class MockLoginItemAccess: LoginItemAccess, @unchecked Sendable {
     }
 }
 
+/// `AppUpdating` double that records how many checks were requested.
+@MainActor
+final class MockAppUpdating: AppUpdating {
+    private(set) var checkCount = 0
+
+    func checkForUpdates() {
+        checkCount += 1
+    }
+}
+
 /// Lock-protected counter for "fail the first N calls" test scripts.
 final class CallCounter: @unchecked Sendable {
     private let lock = NSLock()

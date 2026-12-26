@@ -200,6 +200,12 @@ final class PreviewMonitorReloader: MonitorReloader {
     func restart() {}
 }
 
+/// Update checker double for previews; the button is inert.
+@MainActor
+final class PreviewAppUpdating: AppUpdating {
+    func checkForUpdates() {}
+}
+
 /// Previews never poll; they render seeded state.
 @MainActor
 enum PreviewMonitors {
