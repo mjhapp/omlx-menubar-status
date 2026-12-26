@@ -172,4 +172,43 @@ struct UserDefaultsConfigurationStoreTests {
         let store = UserDefaultsConfigurationStore(defaults: defaults.store)
         #expect(store.menuBarMetric == .off)
     }
+
+    @Test("The window placement defaults to the menubar and round-trips")
+    func windowPlacementRoundTrip() throws {
+        let defaults = try makeDefaults()
+        defer { defaults.store.removePersistentDomain(forName: defaults.suiteName) }
+        let store = UserDefaultsConfigurationStore(defaults: defaults.store)
+
+        #expect(store.windowPlacement == .menuBar)
+
+        store.setWindowPlacement(.floating)
+        #expect(store.windowPlacement == .floating)
+
+        store.setWindowPlacement(.menuBar)
+        #expect(store.windowPlacement == .menuBar)
+    }
+
+    @Test("Unavailable placements are never stored and corrupt values fall back")
+    func unavailablePlacementNeverStored() throws {
+        let defaults = try makeDefaults()
+        defer { defaults.store.removePersistentDomain(forName: defaults.suiteName) }
+        let store = UserDefaultsConfigurationStore(defaults: defaults.store)
+
+        store.setWindowPlacement(.top)
+        #expect(defaults.store.string(forKey: UserDefaultsConfigurationStore.Keys.windowPlacement) == nil)
+        #expect(store.windowPlacement == .menuBar)
+
+        defaults.store.set(
+            "not-a-placement",
+            forKey: UserDefaultsConfigurationStore.Keys.windowPlacement
+        )
+        #expect(store.windowPlacement == .menuBar)
+
+        // A value that decodes but is not selectable yet also falls back.
+        defaults.store.set(
+            WindowPlacement.side.rawValue,
+            forKey: UserDefaultsConfigurationStore.Keys.windowPlacement
+        )
+        #expect(store.windowPlacement == .menuBar)
+    }
 }

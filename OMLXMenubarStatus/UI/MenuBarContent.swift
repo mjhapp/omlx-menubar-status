@@ -7,11 +7,11 @@ struct MenuBarContent: View {
     let coordinator: FleetCoordinator
     /// Invoked by the Settings button; provided by the app composition root.
     let onOpenSettings: () -> Void
-    /// Reflected by the footer's pin button; shared across the dropdown
-    /// and floating windows so both show the same state.
-    var pinState: PinState = PinState()
-    /// Toggles the floating window.
-    var onTogglePin: () -> Void = {}
+    /// Observable mirror of the user's window placement; shared across
+    /// the dropdown and floating windows so both show the same state.
+    var placementState: PlacementState = PlacementState()
+    /// Reports a placement change; provided by the app composition root.
+    var onPlacementChange: (WindowPlacement) -> Void = { _ in }
     /// When non-nil, enables the close button shown while pinned, which
     /// closes the window and unpins it.
     var onClose: (() -> Void)? = nil
@@ -196,13 +196,14 @@ struct MenuBarContent: View {
             .help("Refresh")
             .accessibilityLabel("Refresh")
 
-            Button(action: onTogglePin) {
-                Image(systemName: pinState.isPinned ? "pin.fill" : "pin")
-            }
-            .help(pinState.isPinned ? "Unpin window" : "Pin window open")
-            .accessibilityLabel(
-                pinState.isPinned ? "Unpin window" : "Pin window open"
+            PlacementPicker(
+                selection: placementState.placement,
+                onSelect: { placement in
+                    placementState.placement = placement
+                    onPlacementChange(placement)
+                }
             )
+            .accessibilityLabel("Window placement")
 
             Button { NSApplication.shared.terminate(nil) } label: {
                 Image(systemName: "power")
@@ -213,7 +214,7 @@ struct MenuBarContent: View {
 
             Spacer(minLength: 0)
 
-            if pinState.isPinned, let onClose {
+            if placementState.placement == .floating, let onClose {
                 Button(action: onClose) {
                     Image(systemName: "xmark")
                 }
@@ -279,13 +280,13 @@ struct EmptyStateView: View {
         .preferredColorScheme(.dark)
 }
 
-#Preview("Pinned") {
-    let state = PinState()
-    state.isPinned = true
+#Preview("Floating window") {
+    let state = PlacementState()
+    state.placement = .floating
     return MenuBarContent(
         coordinator: PreviewFleets.busy,
         onOpenSettings: {},
-        pinState: state,
+        placementState: state,
         onClose: {}
     )
     .preferredColorScheme(.dark)

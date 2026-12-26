@@ -108,6 +108,7 @@ final class MockConfigurationStore: ServerConfigurationStore, @unchecked Sendabl
     private var storedSelectedID: String?
     private var storedInterval: TimeInterval = 2
     private var storedMetric: MenuBarMetric = .off
+    private var storedPlacement: WindowPlacement = .menuBar
 
     var servers: [ServerConfig] { lock.withLock { storedServers } }
     func setServers(_ servers: [ServerConfig]) {
@@ -127,6 +128,11 @@ final class MockConfigurationStore: ServerConfigurationStore, @unchecked Sendabl
     }
     func setMenuBarMetric(_ metric: MenuBarMetric) {
         lock.withLock { storedMetric = metric }
+    }
+
+    var windowPlacement: WindowPlacement { lock.withLock { storedPlacement } }
+    func setWindowPlacement(_ placement: WindowPlacement) {
+        lock.withLock { storedPlacement = placement }
     }
 
     /// Test convenience for the single-server era: reads and writes the

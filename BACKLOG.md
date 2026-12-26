@@ -19,6 +19,14 @@ identity-preserving reloads, persisted selection (the menubar icon
 follows the selected server), a fleet-wide stats-scope switch, and a
 Settings server-list editor with per-row URL, name, and API key.
 
+## ~~4. Window placement picker~~ (done)
+
+Shipped on `feature/window-placement`: the footer pin button became a
+segmented placement picker with four SF Symbols — menubar dropdown and
+floating window (selectable), plus reserved top and side placements
+rendered dimmed and disabled. The choice persists in the configuration
+store and a floating choice reopens its window at launch.
+
 ## 3. Floating-window layout options
 
 A skinny/compact layout option for the pinned dashboard window, with

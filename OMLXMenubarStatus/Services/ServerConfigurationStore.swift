@@ -13,8 +13,11 @@ protocol ServerConfigurationStore: Sendable {
     func setSelectedServerID(_ id: String?)
     var pollingInterval: TimeInterval { get }
     var menuBarMetric: MenuBarMetric { get }
+    /// Where the dashboard window lives; persists across launches.
+    var windowPlacement: WindowPlacement { get }
     func setPollingInterval(_ interval: TimeInterval)
     func setMenuBarMetric(_ metric: MenuBarMetric)
+    func setWindowPlacement(_ placement: WindowPlacement)
 }
 
 extension ServerConfigurationStore {
@@ -41,6 +44,7 @@ struct UserDefaultsConfigurationStore: ServerConfigurationStore {
         static let menuBarMetric = "menubar.metric"
         static let servers = "servers.list"
         static let selectedServerID = "servers.selectedID"
+        static let windowPlacement = "window.placement"
     }
 
     /// Apple documents `UserDefaults` as thread-safe; the box just makes
@@ -137,5 +141,23 @@ struct UserDefaultsConfigurationStore: ServerConfigurationStore {
 
     func setMenuBarMetric(_ metric: MenuBarMetric) {
         defaults.set(metric.rawValue, forKey: Keys.menuBarMetric)
+    }
+
+    // MARK: - Window placement
+
+    /// Unknown or corrupt values fall back to `.menuBar`.
+    var windowPlacement: WindowPlacement {
+        guard let saved = defaults.string(forKey: Keys.windowPlacement),
+              let placement = WindowPlacement(rawValue: saved),
+              placement.isAvailable
+        else {
+            return .menuBar
+        }
+        return placement
+    }
+
+    func setWindowPlacement(_ placement: WindowPlacement) {
+        guard placement.isAvailable else { return }
+        defaults.set(placement.rawValue, forKey: Keys.windowPlacement)
     }
 }
