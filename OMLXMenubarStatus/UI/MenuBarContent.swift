@@ -199,7 +199,9 @@ struct MenuBarContent: View {
             PlacementPicker(
                 selection: placementState.placement,
                 onSelect: { placement in
-                    placementState.placement = placement
+                    // The controller owns placementState and applies the
+                    // window transition; writing here would make its
+                    // change guard see no-op.
                     onPlacementChange(placement)
                 }
             )
