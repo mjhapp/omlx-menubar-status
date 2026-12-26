@@ -35,7 +35,16 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.marshallhapp.OMLXMenubarStatus
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: JFBA4M48XU
         ENABLE_PREVIEWS: YES
+      configs:
+        # Release builds carry the Developer ID identity so they can be
+        # notarized; Debug/Test stay ad-hoc for local development.
+        Release:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "Developer ID Application"
+          OTHER_CODE_SIGN_FLAGS: "--timestamp"
+          GET_TASK_ALLOW: NO
   OMLXMenubarStatusTests:
     type: bundle.unit-test
     platform: macOS
@@ -56,7 +65,7 @@ schemes:
     build:
       targets:
         OMLXMenubarStatus: all
-        OMLXMenubarStatusTests: [running, testing, profiling, analyzing, archiving]
+        OMLXMenubarStatusTests: [running, testing, profiling, analyzing]
     run:
       config: Debug
     test:
