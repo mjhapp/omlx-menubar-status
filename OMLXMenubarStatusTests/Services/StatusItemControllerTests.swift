@@ -2,18 +2,18 @@ import AppKit
 import Testing
 @testable import OMLXMenubarStatus
 
-@Suite("Pin state")
-struct PinStateTests {
-    @Test func startsUnpinned() {
-        #expect(!PinState().isPinned)
+@Suite("Placement state")
+struct PlacementStateTests {
+    @Test func startsInMenubarPlacement() {
+        #expect(PlacementState().placement == .menuBar)
     }
 
-    @Test func reflectsToggles() {
-        let state = PinState()
-        state.isPinned = true
-        #expect(state.isPinned)
-        state.isPinned = false
-        #expect(!state.isPinned)
+    @Test func reflectsSelections() {
+        let state = PlacementState()
+        state.placement = .floating
+        #expect(state.placement == .floating)
+        state.placement = .menuBar
+        #expect(state.placement == .menuBar)
     }
 }
 

@@ -2,14 +2,13 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// User-controlled pin state for the status window. Session-only by
-/// design: the app always starts in the unpinned dropdown mode.
+/// Observable mirror of the user's window placement so the hosted
+/// SwiftUI content re-renders when it changes. The controller owns it
+/// and persists every change through the configuration store.
 @Observable
-final class PinState {
-    /// When true, the dashboard lives in a real chromeless window that
-    /// floats above other apps, drags by its title-bar strip, and shows
-    /// a close button that also unpins it.
-    var isPinned = false
+final class PlacementState {
+    /// Where the dashboard lives; `.floating` means the real window.
+    var placement: WindowPlacement = .menuBar
 }
 
 /// Pure window-resize geometry for the panel.
@@ -63,7 +62,7 @@ final class StatusItemController: NSObject {
 
     private let statusItem: NSStatusItem
     private let dropdown: NSPanel
-    private let pinState = PinState()
+    private let placementState = PlacementState()
     private var dashboard: NSWindow?
     private var monitors: [Any] = []
     private var topAnchorY: CGFloat = 0
@@ -89,6 +88,7 @@ final class StatusItemController: NSObject {
         dropdown.contentView = NSHostingView(rootView: content())
         updateIcon()
         startObserving()
+        restorePlacement()
 
         NotificationCenter.default.addObserver(
             forName: NSApplication.didResignActiveNotification,
@@ -96,10 +96,15 @@ final class StatusItemController: NSObject {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, !self.pinState.isPinned else { return }
+                guard let self, self.isFloating else { return }
                 self.dropdown.orderOut(nil)
             }
         }
+    }
+
+    /// The dashboard currently lives in the floating window.
+    private var isFloating: Bool {
+        placementState.placement == .floating
     }
 
     // MARK: - Content
@@ -108,8 +113,10 @@ final class StatusItemController: NSObject {
         MenuBarContent(
             coordinator: coordinator,
             onOpenSettings: onOpenSettings,
-            pinState: pinState,
-            onTogglePin: { [weak self] in self?.togglePin() },
+            placementState: placementState,
+            onPlacementChange: { [weak self] placement in
+                self?.setPlacement(placement)
+            },
             onClose: { [weak self] in self?.unpin() },
             onContentSizeChange: { [weak self] size in
                 MainActor.assumeIsolated {
@@ -125,8 +132,10 @@ final class StatusItemController: NSObject {
         MenuBarContent(
             coordinator: coordinator,
             onOpenSettings: onOpenSettings,
-            pinState: pinState,
-            onTogglePin: { [weak self] in self?.togglePin() },
+            placementState: placementState,
+            onPlacementChange: { [weak self] placement in
+                self?.setPlacement(placement)
+            },
             onClose: { [weak self] in self?.unpin() },
             presentsInWindow: true,
             onContentSizeChange: { [weak self] size in
@@ -215,7 +224,7 @@ final class StatusItemController: NSObject {
     // MARK: - Interaction
 
     @objc private func toggleDropdown() {
-        if pinState.isPinned {
+        if isFloating {
             // One dashboard at a time: while pinned, the menubar click
             // toggles the real window instead of the dropdown panel.
             guard let dashboard else { return }
@@ -234,25 +243,46 @@ final class StatusItemController: NSObject {
         }
     }
 
-    // MARK: - Pinning
+    // MARK: - Placement
 
-    /// Transfers the dashboard into a real chromeless window: the
-    /// dropdown closes, the window opens anchored below the status item,
-    /// and the menubar click now toggles that window.
-    private func togglePin() {
-        if pinState.isPinned {
-            unpin()
-        } else {
-            pinState.isPinned = true
+    /// Restores the persisted placement at launch: a floating choice
+    /// reopens the window; the dropdown is the default.
+    private func restorePlacement() {
+        let placement = configurationStore.windowPlacement
+        guard placement == .floating else { return }
+        placementState.placement = .floating
+        showDashboard()
+    }
+
+    /// Applies a user placement choice: updates the observable mirror,
+    /// persists it, and moves the dashboard between the dropdown and
+    /// the floating window.
+    private func setPlacement(_ placement: WindowPlacement) {
+        guard placement.isAvailable, placement != placementState.placement
+        else { return }
+        placementState.placement = placement
+        configurationStore.setWindowPlacement(placement)
+        switch placement {
+        case .menuBar:
+            // The dashboard stays visible: the floating window steps
+            // aside and the dropdown opens right below the status item,
+            // so the switch reads as a snap back rather than a close.
+            dashboard?.orderOut(nil)
+            installClickMonitors()
+            present()
+        case .floating:
             dropdown.orderOut(nil)
             showDashboard()
+        case .top, .side:
+            break
         }
     }
 
-    /// The window's "x" (and the footer's pin toggle): closes the window
-    /// and returns to dropdown mode.
+    /// The window's "x": closes it and returns to dropdown mode without
+    /// reopening anything.
     private func unpin() {
-        pinState.isPinned = false
+        placementState.placement = .menuBar
+        configurationStore.setWindowPlacement(.menuBar)
         dashboard?.orderOut(nil)
     }
 
@@ -335,7 +365,7 @@ final class StatusItemController: NSObject {
         guard monitors.isEmpty else { return }
 
         func handleClick() {
-            guard dropdown.isVisible, !pinState.isPinned else { return }
+            guard dropdown.isVisible, !isFloating else { return }
             let closed = PopoverDismissal.shouldClose(
                 point: NSEvent.mouseLocation,
                 panelFrame: dropdown.frame,

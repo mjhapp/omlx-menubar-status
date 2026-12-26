@@ -172,8 +172,10 @@ final class PreviewConfigurationStore: ServerConfigurationStore {
     func setSelectedServerID(_ id: String?) {}
     var pollingInterval: TimeInterval { 2 }
     var menuBarMetric: MenuBarMetric { .off }
+    var windowPlacement: WindowPlacement { .menuBar }
     func setPollingInterval(_ interval: TimeInterval) {}
     func setMenuBarMetric(_ metric: MenuBarMetric) {}
+    func setWindowPlacement(_ placement: WindowPlacement) {}
 }
 
 /// In-memory key store for previews.
