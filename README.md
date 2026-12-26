@@ -5,6 +5,14 @@ A macOS menubar app that watches your
 status at a glance: requests, throughput, model memory with pressure
 coloring, SSD cache efficiency, and per-model activity.
 
+This app was built using mlx-community/Qwen4-35B-A3B-oQ6e running on a Mac Studio
+M5 Pro with 64gigs of RAM, orchestrated using Opencode.  That may be a positive or a
+negative for you.
+
+I created this for my personal use.  If you would like to contribute, let me know and
+I'll try to set this up for pull requests.  If you would like to contribute to me, feel
+free to [buy me a coffee](http://buymeacoffee.com/_mjh_).  Otherwise, enjoy.
+
 ## Features
 
 - **Menubar snapshot** — connection state and key metrics without opening
