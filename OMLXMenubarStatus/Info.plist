@@ -22,5 +22,11 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://mjhapp.github.io/omlx-menubar-status/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>gvl+yxAR0Z/k4oytCj8T/NPEffMIzs9c4dFuZ/Duf+8=</string>
 </dict>
 </plist>

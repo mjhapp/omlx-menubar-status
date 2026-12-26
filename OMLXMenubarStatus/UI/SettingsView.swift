@@ -64,6 +64,15 @@ struct SettingsView: View {
                 .foregroundStyle(.secondary)
             }
 
+            Section("Updates") {
+                LabeledContent("Version", value: AppVersion.label())
+                    .accessibilityLabel("App version")
+                Button("Check for Updates…") {
+                    model.checkForUpdates()
+                }
+                .accessibilityHint("Checks the update feed and shows the result.")
+            }
+
             Section {
                 outcomeView
                 HStack {
@@ -164,7 +173,8 @@ struct SettingsView: View {
         model: SettingsFormModel(
             configurationStore: PreviewConfigurationStore(),
             keyStoreFactory: PreviewServerKeyStoreFactory(),
-            monitorControl: PreviewMonitorReloader()
+            monitorControl: PreviewMonitorReloader(),
+            appUpdater: PreviewAppUpdating()
         )
     )
     .preferredColorScheme(.dark)
@@ -180,7 +190,8 @@ struct SettingsView: View {
         model: SettingsFormModel(
             configurationStore: store,
             keyStoreFactory: PreviewServerKeyStoreFactory(),
-            monitorControl: PreviewMonitorReloader()
+            monitorControl: PreviewMonitorReloader(),
+            appUpdater: PreviewAppUpdating()
         )
     )
     .preferredColorScheme(.dark)

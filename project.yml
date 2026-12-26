@@ -12,12 +12,22 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     ENABLE_HARDENED_RUNTIME: YES
     DEAD_CODE_STRIPPING: YES
+packages:
+  # In-app updates (see OMLXMenubarStatus/Services/AppUpdating.swift).
+  # The appcast lives on the gh-pages branch; the EdDSA public key below
+  # must match the private key stored in CI as SPARKLE_EDDSA_PRIVATE_KEY.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: "2.11.1"
 targets:
   OMLXMenubarStatus:
     type: application
     platform: macOS
     sources:
       - path: OMLXMenubarStatus
+    dependencies:
+      - package: Sparkle
+        product: Sparkle
     info:
       path: OMLXMenubarStatus/Info.plist
       properties:
@@ -25,11 +35,20 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
+        SUFeedURL: https://mjhapp.github.io/omlx-menubar-status/appcast.xml
+        SUPublicEDKey: gvl+yxAR0Z/k4oytCj8T/NPEffMIzs9c4dFuZ/Duf+8=
+        SUEnableInstallerLauncherService: true
     entitlements:
       path: OMLXMenubarStatus/OMLXMenubarStatus.entitlements
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
+        # Sparkle's Installer XPC services, looked up by global Mach
+        # names. The bundle ID is hardcoded here (not via build
+        # variables) so the entitlement survives project regeneration.
+        com.apple.security.temporary-exception.mach-lookup.global-name:
+          - com.marshallhapp.OMLXMenubarStatus-spks
+          - com.marshallhapp.OMLXMenubarStatus-spki
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.marshallhapp.OMLXMenubarStatus

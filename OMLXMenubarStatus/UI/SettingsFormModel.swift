@@ -71,17 +71,20 @@ final class SettingsFormModel {
     private let keyStoreFactory: any ServerAPIKeyStoreFactory
     private let monitorControl: any MonitorReloader
     private let loginItems: any LoginItemAccess
+    private let appUpdater: any AppUpdating
 
     init(
         configurationStore: any ServerConfigurationStore,
         keyStoreFactory: any ServerAPIKeyStoreFactory,
         monitorControl: any MonitorReloader,
-        loginItems: any LoginItemAccess = SMAppServiceLoginItem()
+        loginItems: any LoginItemAccess = SMAppServiceLoginItem(),
+        appUpdater: any AppUpdating
     ) {
         self.configurationStore = configurationStore
         self.keyStoreFactory = keyStoreFactory
         self.monitorControl = monitorControl
         self.loginItems = loginItems
+        self.appUpdater = appUpdater
         launchAtLoginEnabled = loginItems.isEnabled
         pollingIntervalInput = configurationStore.pollingInterval
         menuBarMetricInput = configurationStore.menuBarMetric
@@ -151,6 +154,13 @@ final class SettingsFormModel {
         } catch {
             outcome = .failed("Couldn't change the launch at login setting.")
         }
+    }
+
+    /// Runs the updater's check-for-updates flow. Sparkle shows its own
+    /// UI for results, downloads, and install — the model just kicks
+    /// it off.
+    func checkForUpdates() {
+        appUpdater.checkForUpdates()
     }
 
     /// Validates every row, persists the server list and keys, then
