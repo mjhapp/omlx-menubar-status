@@ -1,0 +1,11 @@
+# Release/signing/CI-sensitive paths: pull requests touching these
+# require maintainer review (require_code_owner_reviews is enabled on
+# master).
+#
+# Why: code merged from these paths eventually runs with access to the
+# signing and notarization secrets, so stranger-authored changes here
+# get an explicit maintainer review by design.
+
+/.github/                                          @mjhapp
+/project.yml                                      @mjhapp
+/OMLXMenubarStatus/OMLXMenubarStatus.entitlements @mjhapp

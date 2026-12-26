@@ -67,10 +67,11 @@ UserDefaults for configuration) and talks only to the servers you
 configure. Nothing is sent anywhere else, and no analytics or telemetry are
 collected.
 
-## Contributions
+## Contributing
 
-External pull requests are not being accepted at this time. Bug reports
-are welcome via [Issues](../../issues).
+Pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for
+ground rules and setup. Bug reports: open an [issue](../../issues) with
+the bug report form. Security issues: see [SECURITY.md](SECURITY.md).
 
 ## License
 
