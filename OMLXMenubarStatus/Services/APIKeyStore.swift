@@ -16,15 +16,63 @@ protocol ServerAPIKeyStoreFactory: Sendable {
     func keyStore(for serverID: String) -> any APIKeyStore
 }
 
-struct KeychainServerAPIKeyStoreFactory: ServerAPIKeyStoreFactory {
+/// Caches a server's key so one launch reads each Keychain entry once
+/// instead of on every poll restart, settings open, and migration check.
+/// The cache invalidates on save and delete so writes always win.
+final class CachingAPIKeyStore: APIKeyStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private let wrapped: any APIKeyStore
+    private var cache: String??
+
+    init(wrapping wrapped: any APIKeyStore) {
+        self.wrapped = wrapped
+    }
+
+    func currentKey() throws -> String? {
+        try lock.withLock {
+            if let cache {
+                return cache
+            }
+            let key = try wrapped.currentKey()
+            cache = key
+            return key
+        }
+    }
+
+    func save(_ key: String) throws {
+        try wrapped.save(key)
+        lock.withLock { cache = key }
+    }
+
+    func delete() throws {
+        try wrapped.delete()
+        lock.withLock { cache = nil }
+    }
+}
+
+/// Memoizes one wrapping store per server ID for the app's lifetime, so
+/// repeated `keyStore(for:)` calls share a single cached reader instead
+/// of re-hitting the Keychain.
+final class KeychainServerAPIKeyStoreFactory: ServerAPIKeyStoreFactory, @unchecked Sendable {
+    private let lock = NSLock()
     private let service: String
+    private var stores: [String: any APIKeyStore] = [:]
 
     init(service: String = "com.marshallhapp.OMLXMenubarStatus.apiKey") {
         self.service = service
     }
 
     func keyStore(for serverID: String) -> any APIKeyStore {
-        KeychainAPIKeyStore(service: service, account: serverID)
+        lock.withLock {
+            if let existing = stores[serverID] {
+                return existing
+            }
+            let store = CachingAPIKeyStore(
+                wrapping: KeychainAPIKeyStore(service: service, account: serverID)
+            )
+            stores[serverID] = store
+            return store
+        }
     }
 }
 
