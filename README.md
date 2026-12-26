@@ -67,6 +67,11 @@ UserDefaults for configuration) and talks only to the servers you
 configure. Nothing is sent anywhere else, and no analytics or telemetry are
 collected.
 
+## Contributions
+
+External pull requests are not being accepted at this time. Bug reports
+are welcome via [Issues](../../issues).
+
 ## License
 
-Private project — all rights reserved.
+Apache License 2.0 — see [LICENSE](LICENSE).
