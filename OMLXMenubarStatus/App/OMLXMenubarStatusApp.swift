@@ -41,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let statusController = StatusItemController(
             monitor: monitor,
+            configurationStore: configuration,
             onOpenSettings: { settingsWindow.show() }
         )
         self.monitor = monitor

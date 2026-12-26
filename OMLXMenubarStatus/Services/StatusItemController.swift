@@ -54,6 +54,7 @@ final class StatusItemController: NSObject {
     private static let initialHeight: CGFloat = 120
 
     private let monitor: StatusMonitor
+    private let configurationStore: any ServerConfigurationStore
     private let onOpenSettings: () -> Void
 
     private let statusItem: NSStatusItem
@@ -63,8 +64,13 @@ final class StatusItemController: NSObject {
     private var monitors: [Any] = []
     private var topAnchorY: CGFloat = 0
 
-    init(monitor: StatusMonitor, onOpenSettings: @escaping () -> Void) {
+    init(
+        monitor: StatusMonitor,
+        configurationStore: any ServerConfigurationStore,
+        onOpenSettings: @escaping () -> Void
+    ) {
         self.monitor = monitor
+        self.configurationStore = configurationStore
         self.onOpenSettings = onOpenSettings
         statusItem = NSStatusBar.system.statusItem(
             withLength: NSStatusItem.variableLength
@@ -362,7 +368,16 @@ final class StatusItemController: NSObject {
             accessibilityDescription: "oMLX status"
         )
         image?.isTemplate = true
-        statusItem.button?.image = image
+        guard let button = statusItem.button else { return }
+        button.image = image
+        // The metric label sits beside the bolt; nil or Off means
+        // bolt-only, exactly as before.
+        let label = MenuBarMetricLabel.make(
+            metric: configurationStore.menuBarMetric,
+            snapshot: monitor.snapshot
+        )
+        button.title = label ?? ""
+        button.imagePosition = label == nil ? .imageOnly : .imageLeading
     }
 
     /// Re-arms the observation loop each time state changes so the status
