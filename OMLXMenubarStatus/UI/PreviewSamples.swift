@@ -153,10 +153,20 @@ enum PreviewSamples {
 
 /// In-memory configuration for previews.
 final class PreviewConfigurationStore: ServerConfigurationStore {
-    var servers: [ServerConfig] {
-        guard let url = URL(string: "http://192.168.1.20:8000") else { return [] }
-        return [ServerConfig(endpointURL: url)]
+    private let serverList: [ServerConfig]
+
+    init(servers: [ServerConfig]? = nil) {
+        if let servers {
+            serverList = servers
+            return
+        }
+        let url = URL(string: "http://192.168.1.20:8000")
+            ?? URL(string: "http://localhost:8000")
+            ?? URL(fileURLWithPath: "/")
+        serverList = [ServerConfig(endpointURL: url)]
     }
+
+    var servers: [ServerConfig] { serverList }
     func setServers(_ servers: [ServerConfig]) {}
     var selectedServerID: String? { nil }
     func setSelectedServerID(_ id: String?) {}
@@ -171,6 +181,11 @@ struct PreviewAPIKeyStore: APIKeyStore {
     func currentKey() throws -> String? { "preview-key" }
     func save(_ key: String) throws {}
     func delete() throws {}
+}
+
+/// Per-server key store factory for previews.
+struct PreviewServerKeyStoreFactory: ServerAPIKeyStoreFactory {
+    func keyStore(for serverID: String) -> any APIKeyStore { PreviewAPIKeyStore() }
 }
 
 /// Monitor reloader double for previews.
@@ -216,6 +231,73 @@ enum PreviewMonitors {
             initialState: (snapshot: snapshot, phase: phase),
             initialDeviceInfo: deviceInfo
         )
+    }
+}
+
+/// Previews of the fleet-driven dashboard: seeded coordinators for one
+/// server, a healthy fleet, and a mixed fleet with an offline member.
+@MainActor
+enum PreviewFleets {
+    static let notConfigured = makeCoordinator(servers: [], monitor: PreviewMonitors.notConfigured)
+
+    static let offline = makeCoordinator(
+        servers: [previewServer()], monitor: PreviewMonitors.offline
+    )
+
+    static let single = makeCoordinator(servers: [previewServer()], monitor: PreviewMonitors.busy)
+
+    static let busy = makeCoordinator(
+        servers: [
+            previewServer("xcalibur"),
+            previewServer("mac-mini-01.local", customName: "Lab box"),
+            previewServer("192.168.1.31"),
+        ],
+        monitor: PreviewMonitors.busy
+    )
+
+    static let mixed = makeCoordinator(
+        servers: [
+            previewServer("xcalibur"),
+            previewServer("mac-mini-01.local"),
+            previewServer("stale-gpu-02"),
+        ],
+        monitors: [PreviewMonitors.busy, PreviewMonitors.busy, PreviewMonitors.offline]
+    )
+
+    private static func previewServer(
+        _ host: String = "192.168.1.20",
+        customName: String? = nil
+    ) -> ServerConfig {
+        let url = URL(string: "http://\(host):8000")
+            ?? URL(string: "http://localhost:8000")
+            ?? URL(fileURLWithPath: "/")
+        return ServerConfig(endpointURL: url, customName: customName)
+    }
+
+    private static func makeCoordinator(
+        servers: [ServerConfig],
+        monitor: StatusMonitor
+    ) -> FleetCoordinator {
+        makeCoordinator(
+            servers: servers,
+            monitors: Array(repeating: monitor, count: servers.count)
+        )
+    }
+
+    private static func makeCoordinator(
+        servers: [ServerConfig],
+        monitors: [StatusMonitor]
+    ) -> FleetCoordinator {
+        let coordinator = FleetCoordinator(
+            configurationStore: PreviewConfigurationStore(servers: servers),
+            keyStoreFactory: PreviewServerKeyStoreFactory()
+        )
+        coordinator.adopt(
+            entries: zip(servers, monitors).map {
+                ServerEntry(config: $0.0, monitor: $0.1)
+            }
+        )
+        return coordinator
     }
 }
 #endif

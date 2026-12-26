@@ -53,9 +53,13 @@ final class StatusItemController: NSObject {
     private static let anchorGap: CGFloat = 4
     private static let initialHeight: CGFloat = 120
 
-    private let monitor: StatusMonitor
+    private let coordinator: FleetCoordinator
     private let configurationStore: any ServerConfigurationStore
     private let onOpenSettings: () -> Void
+
+    /// The server the icon and dashboard follow; swaps when the user
+    /// picks another server.
+    private var monitor: StatusMonitor { coordinator.selectedMonitor }
 
     private let statusItem: NSStatusItem
     private let dropdown: NSPanel
@@ -65,11 +69,11 @@ final class StatusItemController: NSObject {
     private var topAnchorY: CGFloat = 0
 
     init(
-        monitor: StatusMonitor,
+        coordinator: FleetCoordinator,
         configurationStore: any ServerConfigurationStore,
         onOpenSettings: @escaping () -> Void
     ) {
-        self.monitor = monitor
+        self.coordinator = coordinator
         self.configurationStore = configurationStore
         self.onOpenSettings = onOpenSettings
         statusItem = NSStatusBar.system.statusItem(
@@ -102,7 +106,7 @@ final class StatusItemController: NSObject {
 
     private func content() -> MenuBarContent {
         MenuBarContent(
-            monitor: monitor,
+            coordinator: coordinator,
             onOpenSettings: onOpenSettings,
             pinState: pinState,
             onTogglePin: { [weak self] in self?.togglePin() },
@@ -119,7 +123,7 @@ final class StatusItemController: NSObject {
     /// unpins, and size changes resize the window in place.
     private func dashboardContent() -> MenuBarContent {
         MenuBarContent(
-            monitor: monitor,
+            coordinator: coordinator,
             onOpenSettings: onOpenSettings,
             pinState: pinState,
             onTogglePin: { [weak self] in self?.togglePin() },
@@ -381,11 +385,15 @@ final class StatusItemController: NSObject {
     }
 
     /// Re-arms the observation loop each time state changes so the status
-    /// icon follows connection phase and live activity.
+    /// icon follows connection phase and live activity. Reading through
+    /// `coordinator.selectedMonitor` also tracks selection and fleet
+    /// changes, so switching servers re-points the icon.
     private func startObserving() {
+        let current = coordinator.selectedMonitor
         withObservationTracking({
-            _ = monitor.connectionPhase
-            _ = monitor.snapshot
+            _ = coordinator.selectedEntry
+            _ = current.connectionPhase
+            _ = current.snapshot
         }, onChange: { [weak self] in
             Task { @MainActor in
                 self?.updateIcon()

@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// The window shown when the menubar item is clicked. Renders monitor
+/// The window shown when the menubar item is clicked. Renders coordinator
 /// state only; every decision lives in `MenuBarStatus`, `StatusPill`, or
-/// the monitor.
+/// the monitors.
 struct MenuBarContent: View {
-    let monitor: StatusMonitor
+    let coordinator: FleetCoordinator
     /// Invoked by the Settings button; provided by the app composition root.
     let onOpenSettings: () -> Void
     /// Reflected by the footer's pin button; shared across the dropdown
@@ -23,9 +23,8 @@ struct MenuBarContent: View {
     /// while staying pinned to its top edge.
     var onContentSizeChange: (CGSize) -> Void = { _ in }
 
-    /// Server selection for the picker. One server today; Phase 2 feeds it
-    /// the persisted selection across the fleet.
-    @State private var selectedServerID: String?
+    /// The server the header, stats, and models follow.
+    private var monitor: StatusMonitor { coordinator.selectedMonitor }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -118,21 +117,18 @@ struct MenuBarContent: View {
 
     // MARK: - Server picker
 
+    /// Every configured server, with the selected one first-class.
     private var fleet: [ServerFleetEntry] {
-        ServerFleet.entries(
-            endpointURL: monitor.endpointURL,
-            phase: monitor.connectionPhase,
-            liveGenerationRate: monitor.snapshot?.activity?.liveGenerationRate
-        )
+        coordinator.fleetEntries
     }
 
-    /// Menu picker over the fleet. Disabled while only one server exists —
-    /// Phase 2 unlocks it as the list grows.
+    /// Menu picker over the fleet; switching re-points the header, icon,
+    /// and stats at the chosen server.
     private var serverPicker: some View {
         let entries = fleet
         return Picker("Server", selection: Binding(
-            get: { selectedServerID ?? entries.first?.id ?? "" },
-            set: { selectedServerID = $0 }
+            get: { coordinator.selectedEntry?.id ?? entries.first?.id ?? "" },
+            set: { coordinator.select($0) }
         )) {
             ForEach(entries) { entry in
                 Text(entry.displayName).tag(entry.id)
@@ -145,11 +141,11 @@ struct MenuBarContent: View {
         .accessibilityLabel("Server")
     }
 
-    /// Session vs. all-time counters; switching re-polls immediately.
+    /// Session vs. all-time counters; switching re-polls every server.
     private var scopePicker: some View {
         Picker("Stats scope", selection: Binding(
-            get: { monitor.statsScope },
-            set: { monitor.setStatsScope($0) }
+            get: { coordinator.statsScope },
+            set: { coordinator.setStatsScope($0) }
         )) {
             ForEach(StatsScope.allCases) { scope in
                 Text(scope.displayName).tag(scope)
@@ -181,7 +177,7 @@ struct MenuBarContent: View {
                 message: monitor.lastFailureMessage ?? "Waiting for the server…"
             )
         case .online:
-            OnlineContentView(monitor: monitor)
+            OnlineContentView(coordinator: coordinator)
         }
     }
 
@@ -259,17 +255,27 @@ struct EmptyStateView: View {
 
 #if DEBUG
 #Preview("Not configured") {
-    MenuBarContent(monitor: PreviewMonitors.notConfigured, onOpenSettings: {})
+    MenuBarContent(coordinator: PreviewFleets.notConfigured, onOpenSettings: {})
         .preferredColorScheme(.dark)
 }
 
 #Preview("Offline") {
-    MenuBarContent(monitor: PreviewMonitors.offline, onOpenSettings: {})
+    MenuBarContent(coordinator: PreviewFleets.offline, onOpenSettings: {})
         .preferredColorScheme(.dark)
 }
 
 #Preview("Online") {
-    MenuBarContent(monitor: PreviewMonitors.busy, onOpenSettings: {})
+    MenuBarContent(coordinator: PreviewFleets.single, onOpenSettings: {})
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Online, three servers") {
+    MenuBarContent(coordinator: PreviewFleets.busy, onOpenSettings: {})
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Online, mixed fleet") {
+    MenuBarContent(coordinator: PreviewFleets.mixed, onOpenSettings: {})
         .preferredColorScheme(.dark)
 }
 
@@ -277,7 +283,7 @@ struct EmptyStateView: View {
     let state = PinState()
     state.isPinned = true
     return MenuBarContent(
-        monitor: PreviewMonitors.busy,
+        coordinator: PreviewFleets.busy,
         onOpenSettings: {},
         pinState: state,
         onClose: {}
