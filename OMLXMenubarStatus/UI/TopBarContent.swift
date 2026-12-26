@@ -173,4 +173,14 @@ private struct ServerPill: View {
         .background(.black.opacity(0.85))
         .preferredColorScheme(.dark)
 }
+
+#Preview("Side bar — rotated clockwise") {
+    TopBarContent(coordinator: PreviewFleets.busy)
+        .frame(width: 760, height: 36)
+        .fixedSize()
+        .rotationEffect(.degrees(90))
+        .frame(width: 36, height: 760)
+        .background(.black.opacity(0.85))
+        .preferredColorScheme(.dark)
+}
 #endif

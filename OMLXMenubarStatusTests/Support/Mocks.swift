@@ -135,10 +135,15 @@ final class MockConfigurationStore: ServerConfigurationStore, @unchecked Sendabl
         lock.withLock { storedPlacement = placement }
     }
 
-    private var storedTopBarPosition: TopBarPosition?
-    var topBarPosition: TopBarPosition? { lock.withLock { storedTopBarPosition } }
-    func setTopBarPosition(_ position: TopBarPosition?) {
+    private var storedTopBarPosition: BarWindowPosition?
+    private var storedSideBarPosition: BarWindowPosition?
+    var topBarPosition: BarWindowPosition? { lock.withLock { storedTopBarPosition } }
+    func setTopBarPosition(_ position: BarWindowPosition?) {
         lock.withLock { storedTopBarPosition = position }
+    }
+    var sideBarPosition: BarWindowPosition? { lock.withLock { storedSideBarPosition } }
+    func setSideBarPosition(_ position: BarWindowPosition?) {
+        lock.withLock { storedSideBarPosition = position }
     }
 
     /// Test convenience for the single-server era: reads and writes the

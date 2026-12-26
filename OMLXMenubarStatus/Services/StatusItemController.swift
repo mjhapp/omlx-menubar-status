@@ -65,8 +65,9 @@ final class StatusItemController: NSObject {
     private let dropdown: NSPanel
     private let placementState = PlacementState()
     private var dashboard: NSWindow?
-    private var topBar: NSPanel?
-    private var topBarMoveTask: Task<Void, Never>?
+    /// Standalone bar windows keyed by placement (`.top`, `.side`).
+    private var bars: [WindowPlacement: NSPanel] = [:]
+    private var barMoveTasks: [WindowPlacement: Task<Void, Never>] = [:]
     private var monitors: [Any] = []
     private var topAnchorY: CGFloat = 0
 
@@ -248,7 +249,7 @@ final class StatusItemController: NSObject {
 
     // MARK: - Placement
 
-    /// Restores the persisted placement at launch: floating and top
+    /// Restores the persisted placement at launch: floating and bar
     /// placements reopen their windows; the dropdown is the default.
     private func restorePlacement() {
         let placement = configurationStore.windowPlacement
@@ -257,9 +258,9 @@ final class StatusItemController: NSObject {
         switch placement {
         case .floating:
             showDashboard()
-        case .top:
-            showTopBar()
-        case .menuBar, .side:
+        case .top, .side:
+            showBar(placement)
+        case .menuBar:
             break
         }
     }
@@ -277,20 +278,26 @@ final class StatusItemController: NSObject {
             // The dashboard stays visible: the standalone windows step
             // aside and the dropdown opens right below the status item,
             // so the switch reads as a snap back rather than a close.
-            topBar?.orderOut(nil)
+            hideBars()
             dashboard?.orderOut(nil)
             installClickMonitors()
             present()
         case .floating:
-            topBar?.orderOut(nil)
+            hideBars()
             dropdown.orderOut(nil)
             showDashboard()
-        case .top:
+        case .top, .side:
+            hideBars(except: placement)
             dropdown.orderOut(nil)
             dashboard?.orderOut(nil)
-            showTopBar()
-        case .side:
-            break
+            showBar(placement)
+        }
+    }
+
+    /// Hides every standalone bar window, optionally keeping one.
+    private func hideBars(except placement: WindowPlacement? = nil) {
+        for (key, panel) in bars where key != placement {
+            panel.orderOut(nil)
         }
     }
 
@@ -373,7 +380,7 @@ final class StatusItemController: NSObject {
         )
     }
 
-    // MARK: - Top bar
+    // MARK: - Bar placements (top and side)
 
     private func topBarContent() -> TopBarContent {
         TopBarContent(
@@ -385,35 +392,75 @@ final class StatusItemController: NSObject {
         )
     }
 
-    /// Shows the always-visible top-placement bar at its saved position,
-    /// clamped to a screen so a stale origin can never strand it.
-    private func showTopBar() {
-        if topBar == nil {
-            let panel = TopBarWindow.make()
-            guard let surface = panel.contentView else { return }
-            let hosting = NSHostingView(rootView: topBarContent())
-            hosting.translatesAutoresizingMaskIntoConstraints = false
-            surface.addSubview(hosting)
-            NSLayoutConstraint.activate([
-                hosting.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
-                hosting.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
-                hosting.topAnchor.constraint(equalTo: surface.topAnchor),
-                hosting.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
-            ])
-            topBar = panel
-            observeTopBarMoves(panel)
+    /// The side bar's content: the exact same view, rotated clockwise a
+    /// quarter turn as a raster — pixel-for-pixel, text included — laid
+    /// out inside the swapped-dimensions window.
+    private func sideBarContent() -> some View {
+        topBarContent()
+            .frame(
+                width: TopBarWindow.size.width,
+                height: TopBarWindow.size.height
+            )
+            .fixedSize()
+            .rotationEffect(.degrees(90))
+            .frame(
+                width: SideBarWindow.size.width,
+                height: SideBarWindow.size.height
+            )
+    }
+
+    /// Shows the always-visible bar for a placement at its saved
+    /// position, clamped to a screen so a stale origin can never strand
+    /// it. Windows are created once and reused, so toggling placements
+    /// back is instant.
+    private func showBar(_ placement: WindowPlacement) {
+        switch placement {
+        case .top:
+            if bars[placement] == nil {
+                installBar(placement, panel: TopBarWindow.make(), content: topBarContent())
+            }
+        case .side:
+            if bars[placement] == nil {
+                installBar(placement, panel: SideBarWindow.make(), content: sideBarContent())
+            }
+        case .menuBar, .floating:
+            return
         }
-        guard let panel = topBar else { return }
-        positionTopBar(panel)
+        guard let panel = bars[placement] else { return }
+        positionBar(panel, placement)
         panel.orderFrontRegardless()
+    }
+
+    private func installBar<V: View>(
+        _ placement: WindowPlacement,
+        panel: NSPanel,
+        content: V
+    ) {
+        guard let surface = panel.contentView else { return }
+        let hosting = NSHostingView(rootView: content)
+        hosting.translatesAutoresizingMaskIntoConstraints = false
+        surface.addSubview(hosting)
+        NSLayoutConstraint.activate([
+            hosting.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
+            hosting.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
+            hosting.topAnchor.constraint(equalTo: surface.topAnchor),
+            hosting.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
+        ])
+        bars[placement] = panel
+        observeBarMoves(panel, placement)
     }
 
     /// Restores the saved origin — the screen that contains it wins, so
     /// a saved position on another display follows that display — falling
-    /// back to the centered default, clamped to the visible frame.
-    private func positionTopBar(_ panel: NSPanel) {
+    /// back to the placement's default, clamped to the visible frame.
+    private func positionBar(_ panel: NSPanel, _ placement: WindowPlacement) {
+        let saved: BarWindowPosition?
+        switch placement {
+        case .top: saved = configurationStore.topBarPosition
+        case .side: saved = configurationStore.sideBarPosition
+        case .menuBar, .floating: saved = nil
+        }
         let size = panel.frame.size
-        let saved = configurationStore.topBarPosition
         let point = saved.map { CGPoint(x: $0.x, y: $0.y) }
         let screen = point.flatMap { origin in
             NSScreen.screens.first { $0.frame.contains(origin) }
@@ -422,35 +469,43 @@ final class StatusItemController: NSObject {
             panel.orderFrontRegardless()
             return
         }
+        let fallback: (CGSize, CGRect) -> CGPoint = { size, visible in
+            placement == .side
+                ? BarGeometry.defaultSideOrigin(size: size, visible: visible)
+                : BarGeometry.defaultTopOrigin(size: size, visible: visible)
+        }
         let origin = point.map {
-            TopBarGeometry.clampedOrigin($0, size: size, visible: screen.visibleFrame)
-        } ?? TopBarGeometry.defaultOrigin(size: size, visible: screen.visibleFrame)
+            BarGeometry.clampedOrigin($0, size: size, visible: screen.visibleFrame)
+        } ?? fallback(size, screen.visibleFrame)
         panel.setFrameOrigin(origin)
     }
 
-    /// Persists the bar's origin after each drag, debounced so a long
+    /// Persists a bar's origin after each drag, debounced so a long
     /// drag writes once when it settles.
-    private func observeTopBarMoves(_ panel: NSPanel) {
+    private func observeBarMoves(_ panel: NSPanel, _ placement: WindowPlacement) {
         NotificationCenter.default.addObserver(
             forName: NSWindow.didMoveNotification,
             object: panel,
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.scheduleTopBarPositionSave(panel)
+                self?.scheduleBarPositionSave(panel, placement)
             }
         }
     }
 
-    private func scheduleTopBarPositionSave(_ panel: NSPanel) {
+    private func scheduleBarPositionSave(_ panel: NSPanel, _ placement: WindowPlacement) {
         let origin = panel.frame.origin
-        topBarMoveTask?.cancel()
-        topBarMoveTask = Task {
+        barMoveTasks[placement]?.cancel()
+        barMoveTasks[placement] = Task {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
-            configurationStore.setTopBarPosition(
-                TopBarPosition(x: origin.x, y: origin.y)
-            )
+            let position = BarWindowPosition(x: origin.x, y: origin.y)
+            switch placement {
+            case .top: configurationStore.setTopBarPosition(position)
+            case .side: configurationStore.setSideBarPosition(position)
+            case .menuBar, .floating: break
+            }
         }
     }
 

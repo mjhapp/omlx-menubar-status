@@ -5,12 +5,11 @@ import Testing
 @testable import OMLXMenubarStatus
 
 struct WindowPlacementTests {
-    @Test("Only the side placement remains unavailable")
+    @Test("Every placement is selectable")
     func availability() {
-        #expect(WindowPlacement.menuBar.isAvailable)
-        #expect(WindowPlacement.floating.isAvailable)
-        #expect(WindowPlacement.top.isAvailable)
-        #expect(!WindowPlacement.side.isAvailable)
+        for placement in WindowPlacement.allCases {
+            #expect(placement.isAvailable)
+        }
     }
 
     @Test("Every placement has a real SF Symbol and a label")

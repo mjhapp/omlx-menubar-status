@@ -16,11 +16,14 @@ protocol ServerConfigurationStore: Sendable {
     /// Where the dashboard window lives; persists across launches.
     var windowPlacement: WindowPlacement { get }
     /// Saved origin of the top-placement bar; nil until the user drags it.
-    var topBarPosition: TopBarPosition? { get }
+    var topBarPosition: BarWindowPosition? { get }
+    /// Saved origin of the side-placement bar; nil until dragged.
+    var sideBarPosition: BarWindowPosition? { get }
     func setPollingInterval(_ interval: TimeInterval)
     func setMenuBarMetric(_ metric: MenuBarMetric)
     func setWindowPlacement(_ placement: WindowPlacement)
-    func setTopBarPosition(_ position: TopBarPosition?)
+    func setTopBarPosition(_ position: BarWindowPosition?)
+    func setSideBarPosition(_ position: BarWindowPosition?)
 }
 
 extension ServerConfigurationStore {
@@ -49,6 +52,7 @@ struct UserDefaultsConfigurationStore: ServerConfigurationStore {
         static let selectedServerID = "servers.selectedID"
         static let windowPlacement = "window.placement"
         static let topBarPosition = "window.topBarPosition"
+        static let sideBarPosition = "window.sideBarPosition"
     }
 
     /// Apple documents `UserDefaults` as thread-safe; the box just makes
@@ -165,21 +169,41 @@ struct UserDefaultsConfigurationStore: ServerConfigurationStore {
         defaults.set(placement.rawValue, forKey: Keys.windowPlacement)
     }
 
-    // MARK: - Top bar position
+    // MARK: - Bar positions
 
     /// Corrupt JSON reads as nil, which restores the default position.
-    var topBarPosition: TopBarPosition? {
-        guard let data = defaults.data(forKey: Keys.topBarPosition) else {
-            return nil
-        }
-        return try? JSONDecoder().decode(TopBarPosition.self, from: data)
+    var topBarPosition: BarWindowPosition? {
+        get { Self.decodeBarPosition(defaults.data(forKey: Keys.topBarPosition)) }
+        set { Self.encodeBarPosition(newValue, into: defaults, key: Keys.topBarPosition) }
     }
 
-    func setTopBarPosition(_ position: TopBarPosition?) {
+    var sideBarPosition: BarWindowPosition? {
+        get { Self.decodeBarPosition(defaults.data(forKey: Keys.sideBarPosition)) }
+        set { Self.encodeBarPosition(newValue, into: defaults, key: Keys.sideBarPosition) }
+    }
+
+    func setTopBarPosition(_ position: BarWindowPosition?) {
+        Self.encodeBarPosition(position, into: defaults, key: Keys.topBarPosition)
+    }
+
+    func setSideBarPosition(_ position: BarWindowPosition?) {
+        Self.encodeBarPosition(position, into: defaults, key: Keys.sideBarPosition)
+    }
+
+    private static func decodeBarPosition(_ data: Data?) -> BarWindowPosition? {
+        guard let data else { return nil }
+        return try? JSONDecoder().decode(BarWindowPosition.self, from: data)
+    }
+
+    private static func encodeBarPosition(
+        _ position: BarWindowPosition?,
+        into defaults: UserDefaults,
+        key: String
+    ) {
         if let position, let data = try? JSONEncoder().encode(position) {
-            defaults.set(data, forKey: Keys.topBarPosition)
+            defaults.set(data, forKey: key)
         } else {
-            defaults.removeObject(forKey: Keys.topBarPosition)
+            defaults.removeObject(forKey: key)
         }
     }
 }
