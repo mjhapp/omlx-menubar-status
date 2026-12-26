@@ -173,11 +173,13 @@ final class PreviewConfigurationStore: ServerConfigurationStore {
     var pollingInterval: TimeInterval { 2 }
     var menuBarMetric: MenuBarMetric { .off }
     var windowPlacement: WindowPlacement { .menuBar }
-    var topBarPosition: TopBarPosition? { nil }
+    var topBarPosition: BarWindowPosition? { nil }
+    var sideBarPosition: BarWindowPosition? { nil }
     func setPollingInterval(_ interval: TimeInterval) {}
     func setMenuBarMetric(_ metric: MenuBarMetric) {}
     func setWindowPlacement(_ placement: WindowPlacement) {}
-    func setTopBarPosition(_ position: TopBarPosition?) {}
+    func setTopBarPosition(_ position: BarWindowPosition?) {}
+    func setSideBarPosition(_ position: BarWindowPosition?) {}
 }
 
 /// In-memory key store for previews.

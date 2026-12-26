@@ -184,19 +184,21 @@ struct UserDefaultsConfigurationStoreTests {
         store.setWindowPlacement(.floating)
         #expect(store.windowPlacement == .floating)
 
+        store.setWindowPlacement(.top)
+        #expect(store.windowPlacement == .top)
+
+        store.setWindowPlacement(.side)
+        #expect(store.windowPlacement == .side)
+
         store.setWindowPlacement(.menuBar)
         #expect(store.windowPlacement == .menuBar)
     }
 
-    @Test("Unavailable placements are never stored and corrupt values fall back")
-    func unavailablePlacementNeverStored() throws {
+    @Test("Corrupt placement values fall back to the menubar")
+    func corruptPlacementFallsBack() throws {
         let defaults = try makeDefaults()
         defer { defaults.store.removePersistentDomain(forName: defaults.suiteName) }
         let store = UserDefaultsConfigurationStore(defaults: defaults.store)
-
-        store.setWindowPlacement(.side)
-        #expect(defaults.store.string(forKey: UserDefaultsConfigurationStore.Keys.windowPlacement) == nil)
-        #expect(store.windowPlacement == .menuBar)
 
         defaults.store.set(
             "not-a-placement",
@@ -204,39 +206,47 @@ struct UserDefaultsConfigurationStoreTests {
         )
         #expect(store.windowPlacement == .menuBar)
 
-        // A value that decodes but is not selectable yet also falls back.
         defaults.store.set(
-            WindowPlacement.side.rawValue,
+            "retired-placement",
             forKey: UserDefaultsConfigurationStore.Keys.windowPlacement
         )
         #expect(store.windowPlacement == .menuBar)
     }
 
-    @Test("The top bar position round-trips and clears")
-    func topBarPositionRoundTrip() throws {
+    @Test("Both bar positions round-trip independently and clear")
+    func barPositionsRoundTrip() throws {
         let defaults = try makeDefaults()
         defer { defaults.store.removePersistentDomain(forName: defaults.suiteName) }
         let store = UserDefaultsConfigurationStore(defaults: defaults.store)
 
         #expect(store.topBarPosition == nil)
+        #expect(store.sideBarPosition == nil)
 
-        store.setTopBarPosition(TopBarPosition(x: 320, y: 1_400))
-        #expect(store.topBarPosition == TopBarPosition(x: 320, y: 1_400))
+        store.setTopBarPosition(BarWindowPosition(x: 320, y: 1_400))
+        store.setSideBarPosition(BarWindowPosition(x: 1_600, y: 500))
+        #expect(store.topBarPosition == BarWindowPosition(x: 320, y: 1_400))
+        #expect(store.sideBarPosition == BarWindowPosition(x: 1_600, y: 500))
 
         store.setTopBarPosition(nil)
         #expect(store.topBarPosition == nil)
+        #expect(store.sideBarPosition == BarWindowPosition(x: 1_600, y: 500))
     }
 
-    @Test("Corrupt top bar position JSON reads as nil")
-    func corruptTopBarPositionFallsBack() throws {
+    @Test("Corrupt bar position JSON reads as nil")
+    func corruptBarPositionFallsBack() throws {
         let defaults = try makeDefaults()
         defer { defaults.store.removePersistentDomain(forName: defaults.suiteName) }
         defaults.store.set(
             Data("not-json".utf8),
             forKey: UserDefaultsConfigurationStore.Keys.topBarPosition
         )
+        defaults.store.set(
+            Data("not-json".utf8),
+            forKey: UserDefaultsConfigurationStore.Keys.sideBarPosition
+        )
 
         let store = UserDefaultsConfigurationStore(defaults: defaults.store)
         #expect(store.topBarPosition == nil)
+        #expect(store.sideBarPosition == nil)
     }
 }

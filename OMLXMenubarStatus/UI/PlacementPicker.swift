@@ -1,11 +1,7 @@
 import SwiftUI
 
 /// Segmented-style placement picker for the dashboard footer: menubar
-/// dropdown, floating window, and the reserved top/side placements.
-///
-/// `.top` and `.side` render dimmed and disabled until anchored
-/// placements land; selecting anything unavailable is a no-op because
-/// the buttons are disabled.
+/// dropdown, floating window, and the short-wide / tall-skinny bars.
 struct PlacementPicker: View {
     let selection: WindowPlacement
     let onSelect: (WindowPlacement) -> Void

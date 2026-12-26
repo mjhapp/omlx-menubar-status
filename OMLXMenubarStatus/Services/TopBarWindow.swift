@@ -1,16 +1,21 @@
 import AppKit
 
-/// The always-visible bar window for the top placement.
+/// The always-visible bar windows for the top and side placements.
 ///
 /// A borderless, non-activating panel with a vibrant surface: fixed size,
 /// draggable by its background, never hidden on deactivation, and with no
 /// close affordance — the segmented control in its content is the only
-/// way out.
+/// way out. The side window uses the top window's dimensions swapped, so
+/// its rotated content fits pixel-for-pixel.
 enum TopBarWindow {
     static let size = NSSize(width: 760, height: 36)
     static let cornerRadius: CGFloat = 10
 
     static func make() -> NSPanel {
+        make(size: size)
+    }
+
+    static func make(size: NSSize) -> NSPanel {
         let panel = NSPanel(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.borderless, .nonactivatingPanel],
@@ -36,5 +41,18 @@ enum TopBarWindow {
         surface.layer?.masksToBounds = true
         panel.contentView = surface
         return panel
+    }
+}
+
+/// The tall-and-skinny side-placement window: the top bar's window with
+/// its dimensions swapped, hosting the same content rotated clockwise.
+enum SideBarWindow {
+    static let size = NSSize(
+        width: TopBarWindow.size.height,
+        height: TopBarWindow.size.width
+    )
+
+    static func make() -> NSPanel {
+        TopBarWindow.make(size: size)
     }
 }
