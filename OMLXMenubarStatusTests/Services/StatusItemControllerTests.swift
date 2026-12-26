@@ -17,6 +17,32 @@ struct PinStateTests {
     }
 }
 
+@Suite("Dashboard window chrome")
+@MainActor
+struct DashboardWindowTests {
+    @Test func windowFloatsAndStaysVisibleOnDeactivate() {
+        let window = DashboardWindow.make()
+        #expect(window.level == .floating)
+        #expect(!window.hidesOnDeactivate)
+        #expect(window.isMovableByWindowBackground)
+    }
+
+    @Test func titlebarStripIsInvisible() {
+        let window = DashboardWindow.make()
+        #expect(window.titlebarAppearsTransparent)
+        #expect(window.titleVisibility == .hidden)
+        // The standard window buttons only exist once the window is on
+        // screen, so hiding is exercised via `hideTrafficLights` — this
+        // asserts it is safe to call pre-display.
+        DashboardWindow.hideTrafficLights(of: window)
+    }
+
+    @Test func titlebarHeightIsPositive() {
+        let window = DashboardWindow.make()
+        #expect(DashboardWindow.titlebarHeight(of: window) > 0)
+    }
+}
+
 @Suite("Panel resize geometry")
 struct PanelGeometryTests {
     @Test func growthMovesOriginDownToKeepTopFixed() {

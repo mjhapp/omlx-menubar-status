@@ -15,6 +15,10 @@ struct MenuBarContent: View {
     /// When non-nil, enables the close button shown while pinned, which
     /// closes the window and unpins it.
     var onClose: (() -> Void)? = nil
+    /// When true, the content is hosted inside `DashboardWindow`, which
+    /// supplies the vibrant surface — skip the self-drawn material slab
+    /// and hairline border.
+    var presentsInWindow: Bool = false
     /// Reports the rendered content size so the hosting panel can resize
     /// while staying pinned to its top edge.
     var onContentSizeChange: (CGSize) -> Void = { _ in }
@@ -36,13 +40,17 @@ struct MenuBarContent: View {
             footer
         }
         .frame(width: 480)
-        .background(
-            .regularMaterial,
-            in: RoundedRectangle(cornerRadius: DashboardTheme.cornerLarge)
-        )
+        .background {
+            if !presentsInWindow {
+                RoundedRectangle(cornerRadius: DashboardTheme.cornerLarge)
+                    .fill(.regularMaterial)
+            }
+        }
         .overlay {
-            RoundedRectangle(cornerRadius: DashboardTheme.cornerLarge)
-                .strokeBorder(.quaternary)
+            if !presentsInWindow {
+                RoundedRectangle(cornerRadius: DashboardTheme.cornerLarge)
+                    .strokeBorder(.quaternary)
+            }
         }
         .background(
             GeometryReader { proxy in

@@ -6,9 +6,9 @@ import SwiftUI
 /// design: the app always starts in the unpinned dropdown mode.
 @Observable
 final class PinState {
-    /// When true, the window floats above other apps, is draggable by its
-    /// background, no longer dismisses on click-away, and shows a close
-    /// button that also unpins it.
+    /// When true, the dashboard lives in a real chromeless window that
+    /// floats above other apps, drags by its title-bar strip, and shows
+    /// a close button that also unpins it.
     var isPinned = false
 }
 
@@ -59,6 +59,7 @@ final class StatusItemController: NSObject {
     private let statusItem: NSStatusItem
     private let dropdown: NSPanel
     private let pinState = PinState()
+    private var dashboard: NSWindow?
     private var monitors: [Any] = []
     private var topAnchorY: CGFloat = 0
 
@@ -103,6 +104,24 @@ final class StatusItemController: NSObject {
             onContentSizeChange: { [weak self] size in
                 MainActor.assumeIsolated {
                     self?.applyContentSize(size)
+                }
+            }
+        )
+    }
+
+    /// Content for the pinned dashboard window: its own "x" closes and
+    /// unpins, and size changes resize the window in place.
+    private func dashboardContent() -> MenuBarContent {
+        MenuBarContent(
+            monitor: monitor,
+            onOpenSettings: onOpenSettings,
+            pinState: pinState,
+            onTogglePin: { [weak self] in self?.togglePin() },
+            onClose: { [weak self] in self?.unpin() },
+            presentsInWindow: true,
+            onContentSizeChange: { [weak self] size in
+                MainActor.assumeIsolated {
+                    self?.applyDashboardContentSize(size)
                 }
             }
         )
@@ -186,6 +205,17 @@ final class StatusItemController: NSObject {
     // MARK: - Interaction
 
     @objc private func toggleDropdown() {
+        if pinState.isPinned {
+            // One dashboard at a time: while pinned, the menubar click
+            // toggles the real window instead of the dropdown panel.
+            guard let dashboard else { return }
+            if dashboard.isVisible {
+                dashboard.orderOut(nil)
+            } else {
+                dashboard.makeKeyAndOrderFront(nil)
+            }
+            return
+        }
         if dropdown.isVisible {
             dropdown.orderOut(nil)
         } else {
@@ -196,19 +226,95 @@ final class StatusItemController: NSObject {
 
     // MARK: - Pinning
 
-    /// Flips the existing window between dropdown and pinned modes: while
-    /// pinned it is draggable, floats above other apps, ignores
-    /// click-away, and shows a close button.
+    /// Transfers the dashboard into a real chromeless window: the
+    /// dropdown closes, the window opens anchored below the status item,
+    /// and the menubar click now toggles that window.
     private func togglePin() {
-        pinState.isPinned.toggle()
-        dropdown.isMovableByWindowBackground = pinState.isPinned
+        if pinState.isPinned {
+            unpin()
+        } else {
+            pinState.isPinned = true
+            dropdown.orderOut(nil)
+            showDashboard()
+        }
     }
 
-    /// The floating window's "x": closes the window and unpins it.
+    /// The window's "x" (and the footer's pin toggle): closes the window
+    /// and returns to dropdown mode.
     private func unpin() {
         pinState.isPinned = false
-        dropdown.isMovableByWindowBackground = false
-        dropdown.orderOut(nil)
+        dashboard?.orderOut(nil)
+    }
+
+    private func showDashboard() {
+        if dashboard == nil {
+            let window = DashboardWindow.make()
+            guard let surface = window.contentView else { return }
+            let hosting = NSHostingView(rootView: dashboardContent())
+            hosting.translatesAutoresizingMaskIntoConstraints = false
+            surface.addSubview(hosting)
+            NSLayoutConstraint.activate([
+                hosting.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
+                hosting.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
+                hosting.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
+                hosting.topAnchor.constraint(
+                    equalTo: surface.topAnchor,
+                    constant: DashboardWindow.titlebarHeight(of: window)
+                ),
+            ])
+            dashboard = window
+        }
+        guard let window = dashboard else { return }
+
+        // Anchor just below the status button, clamped on screen.
+        let height = dashboardHeight()
+        if let screen = statusItem.button?.window?.screen ?? NSScreen.main {
+            let buttonFrame = statusItem.button?.window?.frame ?? .zero
+            let visible = screen.visibleFrame
+            let x = min(
+                max(buttonFrame.minX, visible.minX),
+                max(visible.minX, visible.maxX - Self.panelWidth)
+            )
+            let top = buttonFrame.minY - Self.anchorGap
+            window.setFrame(
+                NSRect(x: x, y: top - height, width: Self.panelWidth, height: height),
+                display: true
+            )
+        }
+        window.makeKeyAndOrderFront(nil)
+        // Traffic-light buttons only materialize once the window is on
+        // screen; hide them on first display.
+        DashboardWindow.hideTrafficLights(of: window)
+    }
+
+    /// Full window height: content plus the title-bar drag strip.
+    private func dashboardHeight() -> CGFloat {
+        guard let dashboard else { return DashboardWindow.fallbackTitlebarHeight + Self.initialHeight }
+        let titlebar = DashboardWindow.titlebarHeight(of: dashboard)
+        return titlebar + Self.initialHeight
+    }
+
+    /// Resizes the pinned window in place as the content grows or
+    /// shrinks, keeping the top edge (and thus the dragged position)
+    /// fixed.
+    private func applyDashboardContentSize(_ size: CGSize) {
+        guard let dashboard, dashboard.isVisible else { return }
+        let titlebar = DashboardWindow.titlebarHeight(of: dashboard)
+        let newHeight = titlebar + max(size.height, 1)
+        let originY = PanelGeometry.fixedTopOriginY(
+            currentOriginY: dashboard.frame.origin.y,
+            currentHeight: dashboard.frame.height,
+            newHeight: newHeight
+        )
+        dashboard.setFrame(
+            NSRect(
+                x: dashboard.frame.origin.x,
+                y: originY,
+                width: Self.panelWidth,
+                height: newHeight
+            ),
+            display: true
+        )
     }
 
     /// Closes the dropdown when a click lands outside of it and outside of
