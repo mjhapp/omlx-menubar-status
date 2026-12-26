@@ -264,7 +264,12 @@ final class StatusItemController: NSObject {
         configurationStore.setWindowPlacement(placement)
         switch placement {
         case .menuBar:
-            unpin()
+            // The dashboard stays visible: the floating window steps
+            // aside and the dropdown opens right below the status item,
+            // so the switch reads as a snap back rather than a close.
+            dashboard?.orderOut(nil)
+            installClickMonitors()
+            present()
         case .floating:
             dropdown.orderOut(nil)
             showDashboard()
@@ -273,7 +278,8 @@ final class StatusItemController: NSObject {
         }
     }
 
-    /// Closes the floating window and returns to dropdown mode.
+    /// The window's "x": closes it and returns to dropdown mode without
+    /// reopening anything.
     private func unpin() {
         placementState.placement = .menuBar
         configurationStore.setWindowPlacement(.menuBar)
