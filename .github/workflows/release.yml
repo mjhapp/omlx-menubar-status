@@ -164,6 +164,7 @@ jobs:
 
       - name: Generate signed appcast
         env:
+          GH_TOKEN: ${{ github.token }}
           SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
           SPARKLE_TOOLS_VERSION: "2.11.1"
         run: |
@@ -174,6 +175,11 @@ jobs:
           tar xf sparkle.tar.xz ./bin/generate_appcast
           mkdir -p build/appcast
           cp "build/Export/$APP_NAME.zip" build/appcast/
+          # Release notes: generate_appcast embeds a same-named .md next
+          # to the zip; reuse the GitHub Release body so the in-app
+          # update alert shows the notes users already read.
+          gh release view "v${{ steps.version.outputs.tag }}" \
+            --json body --jq .body > "build/appcast/$APP_NAME.md"
           # Sign each item with the EdDSA key; the private key is
           # written under umask 077 and removed right after. Enclosures
           # point at the public release-asset zip URL.
@@ -181,6 +187,7 @@ jobs:
           printf '%s' "$SPARKLE_EDDSA_PRIVATE_KEY" > sparkle_eddsa.key
           ./bin/generate_appcast build/appcast \
             --ed-key-file sparkle_eddsa.key \
+            --embed-release-notes \
             --download-url-prefix \
             "https://github.com/${{ github.repository }}/releases/download/v${{ steps.version.outputs.tag }}/"
           rm sparkle_eddsa.key sparkle.tar.xz
