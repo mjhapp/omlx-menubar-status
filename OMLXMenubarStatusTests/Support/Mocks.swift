@@ -81,6 +81,26 @@ final class MockAPIKeyStore: APIKeyStore, @unchecked Sendable {
     func delete() throws { lock.withLock { key = nil } }
 }
 
+/// In-memory `ServerAPIKeyStoreFactory` handing out namespaced doubles.
+final class MockServerAPIKeyStoreFactory: ServerAPIKeyStoreFactory, @unchecked Sendable {
+    private let lock = NSLock()
+    private var stores: [String: MockAPIKeyStore] = [:]
+
+    func keyStore(for serverID: String) -> any APIKeyStore {
+        lock.withLock {
+            if let existing = stores[serverID] { return existing }
+            let made = MockAPIKeyStore()
+            stores[serverID] = made
+            return made
+        }
+    }
+
+    /// The per-server stores handed out so far, for assertions.
+    func keyStoreIfExists(for serverID: String) -> MockAPIKeyStore? {
+        lock.withLock { stores[serverID] }
+    }
+}
+
 /// In-memory `ServerConfigurationStore` double.
 final class MockConfigurationStore: ServerConfigurationStore, @unchecked Sendable {
     private let lock = NSLock()
