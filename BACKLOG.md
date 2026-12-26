@@ -27,6 +27,14 @@ floating window (selectable), plus reserved top and side placements
 rendered dimmed and disabled. The choice persists in the configuration
 store and a floating choice reopens its window at launch.
 
+## ~~5. Top placement bar~~ (done)
+
+Shipped on `feature/top-placement`: the top picker segment opens a
+short, wide, always-visible bar (placement picker, selected-server
+metrics line — Avg t/s, memory, cache hit — and compact server pills).
+Draggable by its background, never dismissable except via the picker,
+and its position persists across launches.
+
 ## 3. Floating-window layout options
 
 A skinny/compact layout option for the pinned dashboard window, with

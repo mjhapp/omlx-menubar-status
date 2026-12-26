@@ -40,6 +40,12 @@ enum StatusFormat {
         value.formatted(.number.precision(.fractionLength(1))) + "%"
     }
 
+    /// Bytes in decimal gigabytes, one decimal, e.g. "29.3GB".
+    static func gigabytes(_ bytes: Int) -> String {
+        let gigabytes = Double(bytes) / 1_000_000_000
+        return gigabytes.formatted(.number.precision(.fractionLength(1))) + "GB"
+    }
+
     /// Human-readable byte count using binary units, e.g. "29.3 GB".
     static func bytes(_ value: Int) -> String {
         ByteCountFormatter.string(

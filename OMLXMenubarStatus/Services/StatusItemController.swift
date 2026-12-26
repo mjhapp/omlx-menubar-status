@@ -7,7 +7,8 @@ import SwiftUI
 /// and persists every change through the configuration store.
 @Observable
 final class PlacementState {
-    /// Where the dashboard lives; `.floating` means the real window.
+    /// Where the dashboard lives; anything but `.menuBar` means a
+    /// standalone window.
     var placement: WindowPlacement = .menuBar
 }
 
@@ -64,6 +65,8 @@ final class StatusItemController: NSObject {
     private let dropdown: NSPanel
     private let placementState = PlacementState()
     private var dashboard: NSWindow?
+    private var topBar: NSPanel?
+    private var topBarMoveTask: Task<Void, Never>?
     private var monitors: [Any] = []
     private var topAnchorY: CGFloat = 0
 
@@ -245,18 +248,25 @@ final class StatusItemController: NSObject {
 
     // MARK: - Placement
 
-    /// Restores the persisted placement at launch: a floating choice
-    /// reopens the window; the dropdown is the default.
+    /// Restores the persisted placement at launch: floating and top
+    /// placements reopen their windows; the dropdown is the default.
     private func restorePlacement() {
         let placement = configurationStore.windowPlacement
-        guard placement == .floating else { return }
-        placementState.placement = .floating
-        showDashboard()
+        guard placement != .menuBar else { return }
+        placementState.placement = placement
+        switch placement {
+        case .floating:
+            showDashboard()
+        case .top:
+            showTopBar()
+        case .menuBar, .side:
+            break
+        }
     }
 
     /// Applies a user placement choice: updates the observable mirror,
     /// persists it, and moves the dashboard between the dropdown and
-    /// the floating window.
+    /// the standalone windows.
     private func setPlacement(_ placement: WindowPlacement) {
         guard placement.isAvailable, placement != placementState.placement
         else { return }
@@ -264,16 +274,22 @@ final class StatusItemController: NSObject {
         configurationStore.setWindowPlacement(placement)
         switch placement {
         case .menuBar:
-            // The dashboard stays visible: the floating window steps
+            // The dashboard stays visible: the standalone windows step
             // aside and the dropdown opens right below the status item,
             // so the switch reads as a snap back rather than a close.
+            topBar?.orderOut(nil)
             dashboard?.orderOut(nil)
             installClickMonitors()
             present()
         case .floating:
+            topBar?.orderOut(nil)
             dropdown.orderOut(nil)
             showDashboard()
-        case .top, .side:
+        case .top:
+            dropdown.orderOut(nil)
+            dashboard?.orderOut(nil)
+            showTopBar()
+        case .side:
             break
         }
     }
@@ -355,6 +371,87 @@ final class StatusItemController: NSObject {
             ),
             display: true
         )
+    }
+
+    // MARK: - Top bar
+
+    private func topBarContent() -> TopBarContent {
+        TopBarContent(
+            coordinator: coordinator,
+            placementState: placementState,
+            onPlacementChange: { [weak self] placement in
+                self?.setPlacement(placement)
+            }
+        )
+    }
+
+    /// Shows the always-visible top-placement bar at its saved position,
+    /// clamped to a screen so a stale origin can never strand it.
+    private func showTopBar() {
+        if topBar == nil {
+            let panel = TopBarWindow.make()
+            guard let surface = panel.contentView else { return }
+            let hosting = NSHostingView(rootView: topBarContent())
+            hosting.translatesAutoresizingMaskIntoConstraints = false
+            surface.addSubview(hosting)
+            NSLayoutConstraint.activate([
+                hosting.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
+                hosting.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
+                hosting.topAnchor.constraint(equalTo: surface.topAnchor),
+                hosting.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
+            ])
+            topBar = panel
+            observeTopBarMoves(panel)
+        }
+        guard let panel = topBar else { return }
+        positionTopBar(panel)
+        panel.orderFrontRegardless()
+    }
+
+    /// Restores the saved origin — the screen that contains it wins, so
+    /// a saved position on another display follows that display — falling
+    /// back to the centered default, clamped to the visible frame.
+    private func positionTopBar(_ panel: NSPanel) {
+        let size = panel.frame.size
+        let saved = configurationStore.topBarPosition
+        let point = saved.map { CGPoint(x: $0.x, y: $0.y) }
+        let screen = point.flatMap { origin in
+            NSScreen.screens.first { $0.frame.contains(origin) }
+        } ?? NSScreen.main
+        guard let screen else {
+            panel.orderFrontRegardless()
+            return
+        }
+        let origin = point.map {
+            TopBarGeometry.clampedOrigin($0, size: size, visible: screen.visibleFrame)
+        } ?? TopBarGeometry.defaultOrigin(size: size, visible: screen.visibleFrame)
+        panel.setFrameOrigin(origin)
+    }
+
+    /// Persists the bar's origin after each drag, debounced so a long
+    /// drag writes once when it settles.
+    private func observeTopBarMoves(_ panel: NSPanel) {
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.didMoveNotification,
+            object: panel,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.scheduleTopBarPositionSave(panel)
+            }
+        }
+    }
+
+    private func scheduleTopBarPositionSave(_ panel: NSPanel) {
+        let origin = panel.frame.origin
+        topBarMoveTask?.cancel()
+        topBarMoveTask = Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            configurationStore.setTopBarPosition(
+                TopBarPosition(x: origin.x, y: origin.y)
+            )
+        }
     }
 
     /// Closes the dropdown when a click lands outside of it and outside of

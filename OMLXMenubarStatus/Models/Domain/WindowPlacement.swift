@@ -2,15 +2,14 @@ import Foundation
 
 /// Where the dashboard window lives.
 ///
-/// `.top` and `.side` are reserved for upcoming anchored placements:
-/// the picker shows them but they are not selectable yet, so only
-/// `.menuBar` and `.floating` are available.
+/// `.side` is reserved for an upcoming anchored placement: the picker
+/// shows it but it is not selectable yet.
 enum WindowPlacement: String, CaseIterable, Sendable, Identifiable, Codable {
     /// The dropdown attached to the menubar status item.
     case menuBar
     /// A free-floating, draggable window.
     case floating
-    /// Pinned to the top edge of the screen (not available yet).
+    /// A short, wide always-visible bar pinned to the top of the screen.
     case top
     /// Pinned to a screen edge, left or right (not available yet).
     case side
@@ -20,8 +19,8 @@ enum WindowPlacement: String, CaseIterable, Sendable, Identifiable, Codable {
     /// Whether the user can pick this placement today.
     var isAvailable: Bool {
         switch self {
-        case .menuBar, .floating: true
-        case .top, .side: false
+        case .menuBar, .floating, .top: true
+        case .side: false
         }
     }
 

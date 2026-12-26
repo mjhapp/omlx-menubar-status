@@ -33,8 +33,8 @@ enum DashboardTheme {
 
     // MARK: - Card accents
 
-    /// Rust for the memory percent and usage bar, matching the design's
-    /// primary; lightened in dark mode for contrast.
+    /// Rust for memory under critical/hard pressure and the design's
+    /// primary accent; lightened in dark mode for contrast.
     static let memoryAccent = Color(
         nsColor: Self.adaptive(
             light: NSColor(red: 0.61, green: 0.18, blue: 0.0, alpha: 1),

@@ -194,7 +194,7 @@ struct UserDefaultsConfigurationStoreTests {
         defer { defaults.store.removePersistentDomain(forName: defaults.suiteName) }
         let store = UserDefaultsConfigurationStore(defaults: defaults.store)
 
-        store.setWindowPlacement(.top)
+        store.setWindowPlacement(.side)
         #expect(defaults.store.string(forKey: UserDefaultsConfigurationStore.Keys.windowPlacement) == nil)
         #expect(store.windowPlacement == .menuBar)
 
@@ -210,5 +210,33 @@ struct UserDefaultsConfigurationStoreTests {
             forKey: UserDefaultsConfigurationStore.Keys.windowPlacement
         )
         #expect(store.windowPlacement == .menuBar)
+    }
+
+    @Test("The top bar position round-trips and clears")
+    func topBarPositionRoundTrip() throws {
+        let defaults = try makeDefaults()
+        defer { defaults.store.removePersistentDomain(forName: defaults.suiteName) }
+        let store = UserDefaultsConfigurationStore(defaults: defaults.store)
+
+        #expect(store.topBarPosition == nil)
+
+        store.setTopBarPosition(TopBarPosition(x: 320, y: 1_400))
+        #expect(store.topBarPosition == TopBarPosition(x: 320, y: 1_400))
+
+        store.setTopBarPosition(nil)
+        #expect(store.topBarPosition == nil)
+    }
+
+    @Test("Corrupt top bar position JSON reads as nil")
+    func corruptTopBarPositionFallsBack() throws {
+        let defaults = try makeDefaults()
+        defer { defaults.store.removePersistentDomain(forName: defaults.suiteName) }
+        defaults.store.set(
+            Data("not-json".utf8),
+            forKey: UserDefaultsConfigurationStore.Keys.topBarPosition
+        )
+
+        let store = UserDefaultsConfigurationStore(defaults: defaults.store)
+        #expect(store.topBarPosition == nil)
     }
 }
