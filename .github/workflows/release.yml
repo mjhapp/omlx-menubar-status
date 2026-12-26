@@ -1,0 +1,148 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Sign, notarize, publish
+    runs-on: macos-latest
+    env:
+      APP_NAME: OMLXMenubarStatus
+      KEYCHAIN_NAME: release.keychain
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Compute version from tag
+        id: version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          # Bundle version is <tag>.<run>; build number is the CI run.
+          echo "short=$TAG.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "build=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: Create temporary keychain
+        env:
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_NAME"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
+          security list-keychains -d user -s "$KEYCHAIN_NAME"
+
+      - name: Import Developer ID certificate
+        env:
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+          P12_B64: ${{ secrets.MACOS_CERT_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          echo "$P12_B64" | base64 --decode > cert.p12
+          security import cert.p12 \
+            -k "$KEYCHAIN_NAME" \
+            -P "$P12_PASSWORD" \
+            -T /usr/bin/codesign \
+            -T /usr/bin/security
+          rm cert.p12
+          security set-key-partition-list \
+            -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
+
+      - name: Archive (Developer ID, hardened runtime)
+        env:
+          TEAM_ID: ${{ secrets.NOTARY_TEAM_ID }}
+        run: |
+          xcodebuild archive \
+            -project OMLXMenubarStatus.xcodeproj \
+            -scheme OMLXMenubarStatus \
+            -configuration Release \
+            -archivePath build/Archive.xcarchive \
+            -allowProvisioningUpdates \
+            MARKETING_VERSION="${{ steps.version.outputs.short }}" \
+            CURRENT_PROJECT_VERSION="${{ steps.version.outputs.build }}" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Developer ID Application" \
+            DEVELOPMENT_TEAM="$TEAM_ID"
+
+      - name: Export app
+        env:
+          TEAM_ID: ${{ secrets.NOTARY_TEAM_ID }}
+        run: |
+          cat > ExportOptions.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>developer-id</string>
+            <key>teamID</key>
+            <string>TEAM_PLACEHOLDER</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>stripSwiftSymbols</key>
+            <true/>
+          </dict>
+          </plist>
+          PLIST
+          sed -i '' "s/TEAM_PLACEHOLDER/$TEAM_ID/" ExportOptions.plist
+          xcodebuild -exportArchive \
+            -archivePath build/Archive.xcarchive \
+            -exportPath build/Export \
+            -exportOptionsPlist ExportOptions.plist
+
+      - name: Notarize
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          # Write the App Store Connect API key .p8 to a temp file,
+          # submit the zip, then remove it. Never echoed or logged.
+          umask 077
+          printf '%s' "$ASC_KEY_P8" > AuthKey.p8
+          cd build/Export
+          zip -qr submission.zip OMLXMenubarStatus.app
+          cd ../..
+          xcrun notarytool submit build/Export/submission.zip \
+            --key AuthKey.p8 \
+            --key-id "$ASC_KEY_ID" \
+            --issuer "$ASC_ISSUER_ID" \
+            --wait --timeout 30m
+          rm AuthKey.p8
+          xcrun stapler staple build/Export/OMLXMenubarStatus.app
+
+      - name: Package final zip (after staple)
+        run: |
+          rm build/Export/submission.zip
+          cd build/Export
+          zip -qr "$APP_NAME.zip" "$APP_NAME.app"
+          shasum -a 256 "$APP_NAME.zip" > "$APP_NAME.zip.sha256"
+
+      - name: Verify notarization
+        run: |
+          spctl -a -t exec -vv build/Export/OMLXMenubarStatus.app
+          codesign --verify --deep --strict build/Export/OMLXMenubarStatus.app
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.version.outputs.tag }}" \
+            build/Export/OMLXMenubarStatus.zip \
+            build/Export/OMLXMenubarStatus.zip.sha256 \
+            --title "v${{ steps.version.outputs.tag }}" \
+            --notes "Build ${{ steps.version.outputs.build }} (bundle version ${{ steps.version.outputs.short }}). Signed with Developer ID and notarized by Apple."
+
+      - name: Clean up keychain
+        if: always()
+        run: security delete-keychain "$KEYCHAIN_NAME"
