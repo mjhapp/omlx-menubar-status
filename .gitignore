@@ -43,3 +43,6 @@ Temporary Items
 # This app talks to an oMLX server with an API key; never commit credentials.
 .env
 .env.*
+
+# Private maintainer workflow notes — never commit
+WORKFLOW.md
