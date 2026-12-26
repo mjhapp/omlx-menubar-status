@@ -10,7 +10,7 @@ struct SettingsWindowControllerTests {
         let controller = SettingsWindowController {
             SettingsFormModel(
                 configurationStore: MockConfigurationStore(),
-                apiKeyStore: MockAPIKeyStore(),
+                keyStoreFactory: MockServerAPIKeyStoreFactory(),
                 monitorControl: RecordingMonitorReloader()
             )
         }
@@ -29,7 +29,7 @@ struct SettingsWindowControllerTests {
             modelCount += 1
             return SettingsFormModel(
                 configurationStore: MockConfigurationStore(),
-                apiKeyStore: MockAPIKeyStore(),
+                keyStoreFactory: MockServerAPIKeyStoreFactory(),
                 monitorControl: RecordingMonitorReloader()
             )
         }

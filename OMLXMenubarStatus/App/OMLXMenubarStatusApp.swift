@@ -41,14 +41,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keyStoreFactory: keyStoreFactory
         )
         let settingsWindow = SettingsWindowController {
-            // The key field edits the selected server's entry; with no
-            // servers it falls back to the legacy account so a key can
-            // still be stored before the first server is added.
             SettingsFormModel(
                 configurationStore: configuration,
-                apiKeyStore: keyStoreFactory.keyStore(
-                    for: configuration.selectedServer?.id ?? "server"
-                ),
+                keyStoreFactory: keyStoreFactory,
                 monitorControl: coordinator,
                 loginItems: SMAppServiceLoginItem()
             )

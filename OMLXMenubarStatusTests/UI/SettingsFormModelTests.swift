@@ -10,34 +10,51 @@ final class RecordingMonitorReloader: MonitorReloader {
     func restart() { restartCount += 1 }
 }
 
+private func makeTestEndpoint() throws -> URL {
+    try #require(URL(string: "http://192.168.1.20:8000"))
+}
+
 @MainActor
 struct SettingsFormModelTests {
     private func makeModel(
         config: MockConfigurationStore = MockConfigurationStore(),
-        keys: MockAPIKeyStore = MockAPIKeyStore()
-    ) -> (SettingsFormModel, MockConfigurationStore, MockAPIKeyStore, RecordingMonitorReloader) {
+        keys: MockServerAPIKeyStoreFactory = MockServerAPIKeyStoreFactory()
+    ) -> (SettingsFormModel, MockConfigurationStore, MockServerAPIKeyStoreFactory, RecordingMonitorReloader) {
         let reloader = RecordingMonitorReloader()
         let model = SettingsFormModel(
             configurationStore: config,
-            apiKeyStore: keys,
+            keyStoreFactory: keys,
             monitorControl: reloader
         )
         return (model, config, keys, reloader)
     }
 
-    @Test("The form loads the current configuration")
+    @Test("The form loads the current servers and their keys")
     func loadsCurrentConfiguration() throws {
+        let server = ServerConfig(endpointURL: try makeTestEndpoint(), customName: "Lab")
         let config = MockConfigurationStore()
-        config.endpointURL = try #require(URL(string: "http://192.168.1.20:8000"))
+        config.setServers([server])
         config.setPollingInterval(4)
-        let keys = MockAPIKeyStore()
-        try keys.save("sk-existing")
+        let keys = MockServerAPIKeyStoreFactory()
+        try keys.keyStore(for: server.id).save("sk-existing")
 
         let (model, _, _, _) = makeModel(config: config, keys: keys)
 
-        #expect(model.endpointInput == "http://192.168.1.20:8000")
+        #expect(model.serverDrafts.count == 1)
+        #expect(model.serverDrafts[0].endpointInput == "http://192.168.1.20:8000")
+        #expect(model.serverDrafts[0].customNameInput == "Lab")
+        #expect(model.serverDrafts[0].hasStoredAPIKey)
+        #expect(model.selectedServerID == server.id)
         #expect(model.pollingIntervalInput == 4)
-        #expect(model.hasStoredAPIKey)
+    }
+
+    @Test("An empty configuration opens with one blank new row")
+    func emptyFleetOpensBlankRow() {
+        let (model, _, _, _) = makeModel()
+
+        #expect(model.serverDrafts.count == 1)
+        #expect(model.serverDrafts[0].isNew)
+        #expect(model.selectedServerID == model.serverDrafts[0].id)
     }
 
     @Test("Saving an invalid URL fails without touching the stores")
@@ -45,75 +62,133 @@ struct SettingsFormModelTests {
         let config = MockConfigurationStore()
         let (model, _, _, reloader) = makeModel(config: config)
 
-        model.endpointInput = "not a url"
+        model.serverDrafts[0].endpointInput = "not a url"
         model.save()
 
         guard case .failed = model.outcome else {
             Issue.record("Expected a failure outcome, got \(model.outcome)")
             return
         }
-        #expect(config.endpointURL == nil)
+        #expect(config.servers.isEmpty)
         #expect(reloader.restartCount == 0)
     }
 
-    @Test("Saving a valid URL persists it and restarts the monitor")
+    @Test("Saving a valid URL persists it and restarts the monitors")
     func validSave() throws {
-        let (model, config, _, reloader) = makeModel()
+        let (model, config, keys, reloader) = makeModel()
 
-        model.endpointInput = "  http://192.168.1.20:8000/admin/  "
-        model.apiKeyInput = "sk-new"
+        model.serverDrafts[0].endpointInput = "  http://192.168.1.20:8000/admin/  "
+        model.serverDrafts[0].apiKeyInput = "sk-new"
         model.pollingIntervalInput = 3
         model.save()
 
         #expect(model.outcome == .saved)
-        let url = try #require(config.endpointURL)
-        #expect(url.absoluteString == "http://192.168.1.20:8000/admin/")
+        let saved = try #require(config.servers.first)
+        #expect(saved.endpointURL.absoluteString == "http://192.168.1.20:8000/admin/")
         #expect(config.pollingInterval == 3)
-        #expect(model.hasStoredAPIKey)
-        #expect(model.apiKeyInput == "")
+        #expect(config.selectedServerID == saved.id)
+        #expect(try keys.keyStore(for: saved.id).currentKey() == "sk-new")
+        #expect(model.serverDrafts[0].hasStoredAPIKey)
+        #expect(model.serverDrafts[0].apiKeyInput.isEmpty)
+        #expect(model.serverDrafts[0].isNew == false)
         #expect(reloader.restartCount == 1)
+    }
+
+    @Test("An untouched new row is dropped instead of failing validation")
+    func untouchedBlankRowDropped() {
+        let (model, config, _, reloader) = makeModel()
+        model.addServerDraft()
+        #expect(model.serverDrafts.count == 2)
+
+        model.save()
+
+        #expect(model.outcome == .saved)
+        #expect(config.servers.isEmpty)
+        #expect(reloader.restartCount == 1)
+    }
+
+    @Test("An existing server with an empty URL fails validation")
+    func existingBlankURLFails() throws {
+        let config = MockConfigurationStore()
+        config.setServers([ServerConfig(endpointURL: try makeTestEndpoint())])
+        let (model, _, _, _) = makeModel(config: config)
+
+        model.serverDrafts[0].endpointInput = ""
+        model.save()
+
+        guard case .failed = model.outcome else {
+            Issue.record("Expected a failure outcome, got \(model.outcome)")
+            return
+        }
+        #expect(config.servers.count == 1)
     }
 
     @Test("An empty key field keeps the stored key")
     func emptyKeyLeavesStoredKey() throws {
-        let keys = MockAPIKeyStore()
-        try keys.save("sk-existing")
-        let (model, _, _, _) = makeModel(keys: keys)
-
-        model.endpointInput = "http://192.168.1.20:8000"
-        model.apiKeyInput = "   "
-        model.save()
-
-        #expect(model.outcome == .saved)
-        #expect(try keys.currentKey() == "sk-existing")
-        #expect(model.hasStoredAPIKey)
-    }
-
-    @Test("Saving with an empty URL clears the endpoint")
-    func emptyURLClearsEndpoint() throws {
+        let server = ServerConfig(endpointURL: try makeTestEndpoint())
         let config = MockConfigurationStore()
-        config.endpointURL = URL(string: "http://192.168.1.20:8000")
-        let (model, _, _, reloader) = makeModel(config: config)
+        config.setServers([server])
+        let keys = MockServerAPIKeyStoreFactory()
+        try keys.keyStore(for: server.id).save("sk-existing")
+        let (model, _, _, _) = makeModel(config: config, keys: keys)
 
-        model.endpointInput = ""
+        model.serverDrafts[0].apiKeyInput = "   "
         model.save()
 
         #expect(model.outcome == .saved)
-        #expect(config.endpointURL == nil)
-        #expect(reloader.restartCount == 1)
+        #expect(try keys.keyStore(for: server.id).currentKey() == "sk-existing")
     }
 
-    @Test("Removing the API key clears it and restarts the monitor")
-    func removeAPIKey() throws {
-        let keys = MockAPIKeyStore()
-        try keys.save("sk-existing")
-        let (model, _, _, reloader) = makeModel(keys: keys)
+    @Test("Removing a server deletes its key entry on save")
+    func removedServerLosesKeyEntry() throws {
+        let kept = ServerConfig(endpointURL: try makeTestEndpoint())
+        let removed = ServerConfig(endpointURL: try makeTestEndpoint(), customName: "Old")
+        let config = MockConfigurationStore()
+        config.setServers([kept, removed])
+        let keys = MockServerAPIKeyStoreFactory()
+        try keys.keyStore(for: removed.id).save("sk-old")
+        let (model, _, _, _) = makeModel(config: config, keys: keys)
 
-        model.removeAPIKey()
+        model.removeServerDraft(id: removed.id)
+        model.save()
 
         #expect(model.outcome == .saved)
-        #expect(model.hasStoredAPIKey == false)
-        #expect(try keys.currentKey() == nil)
+        #expect(config.servers.map(\.id) == [kept.id])
+        #expect(try keys.keyStore(for: removed.id).currentKey() == nil)
+    }
+
+    @Test("The followed server persists through the selection picker")
+    func selectionPersists() throws {
+        let first = ServerConfig(endpointURL: try makeTestEndpoint())
+        let second = ServerConfig(
+            endpointURL: try makeTestEndpoint(),
+            customName: "Second"
+        )
+        let config = MockConfigurationStore()
+        config.setServers([first, second])
+        let (model, _, _, _) = makeModel(config: config)
+
+        model.selectedServerID = second.id
+        model.save()
+
+        #expect(model.outcome == .saved)
+        #expect(config.selectedServerID == second.id)
+    }
+
+    @Test("Removing an API key clears it and restarts the monitors")
+    func removeAPIKey() throws {
+        let server = ServerConfig(endpointURL: try makeTestEndpoint())
+        let config = MockConfigurationStore()
+        config.setServers([server])
+        let keys = MockServerAPIKeyStoreFactory()
+        try keys.keyStore(for: server.id).save("sk-existing")
+        let (model, _, _, reloader) = makeModel(config: config, keys: keys)
+
+        model.removeAPIKey(serverID: server.id)
+
+        #expect(model.outcome == .saved)
+        #expect(model.serverDrafts[0].hasStoredAPIKey == false)
+        #expect(try keys.keyStore(for: server.id).currentKey() == nil)
         #expect(reloader.restartCount == 1)
     }
 
@@ -126,10 +201,25 @@ struct SettingsFormModelTests {
         #expect(model.menuBarMetricInput == .cachePercent)
 
         model.menuBarMetricInput = .liveTokenRate
-        model.endpointInput = "http://192.168.1.20:8000"
+        model.serverDrafts[0].endpointInput = "http://192.168.1.20:8000"
         model.save()
 
         #expect(model.outcome == .saved)
         #expect(savedStore.menuBarMetric == .liveTokenRate)
+    }
+
+    @Test("Row labels prefer the custom name, then the host")
+    func rowLabels() {
+        let (model, _, _, _) = makeModel()
+
+        model.serverDrafts[0].customNameInput = "  Lab box  "
+        #expect(model.serverDrafts[0].displayLabel == "Lab box")
+
+        model.serverDrafts[0].customNameInput = ""
+        model.serverDrafts[0].endpointInput = "http://192.168.1.20:8000"
+        #expect(model.serverDrafts[0].displayLabel == "192.168.1.20")
+
+        model.serverDrafts[0].endpointInput = ""
+        #expect(model.serverDrafts[0].displayLabel == "New server")
     }
 }

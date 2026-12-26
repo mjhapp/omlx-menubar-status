@@ -241,30 +241,31 @@ enum PreviewFleets {
     static let notConfigured = makeCoordinator(servers: [], monitor: PreviewMonitors.notConfigured)
 
     static let offline = makeCoordinator(
-        servers: [previewServer()], monitor: PreviewMonitors.offline
+        servers: [server()], monitor: PreviewMonitors.offline
     )
 
-    static let single = makeCoordinator(servers: [previewServer()], monitor: PreviewMonitors.busy)
+    static let single = makeCoordinator(servers: [server()], monitor: PreviewMonitors.busy)
 
     static let busy = makeCoordinator(
         servers: [
-            previewServer("xcalibur"),
-            previewServer("mac-mini-01.local", customName: "Lab box"),
-            previewServer("192.168.1.31"),
+            server("xcalibur"),
+            server("mac-mini-01.local", customName: "Lab box"),
+            server("192.168.1.31"),
         ],
         monitor: PreviewMonitors.busy
     )
 
     static let mixed = makeCoordinator(
         servers: [
-            previewServer("xcalibur"),
-            previewServer("mac-mini-01.local"),
-            previewServer("stale-gpu-02"),
+            server("xcalibur"),
+            server("mac-mini-01.local"),
+            server("stale-gpu-02"),
         ],
         monitors: [PreviewMonitors.busy, PreviewMonitors.busy, PreviewMonitors.offline]
     )
 
-    private static func previewServer(
+    /// A preview server config, for settings and fleet previews.
+    static func server(
         _ host: String = "192.168.1.20",
         customName: String? = nil
     ) -> ServerConfig {
