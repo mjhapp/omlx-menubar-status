@@ -17,6 +17,54 @@ struct PinStateTests {
     }
 }
 
+@Suite("Panel resize geometry")
+struct PanelGeometryTests {
+    @Test func growthMovesOriginDownToKeepTopFixed() {
+        // Window at y=200, height 300 → top edge 500. Growing to 400
+        // must put the origin at 100.
+        #expect(
+            PanelGeometry.fixedTopOriginY(
+                currentOriginY: 200,
+                currentHeight: 300,
+                newHeight: 400
+            ) == 100
+        )
+    }
+
+    @Test func shrinkMovesOriginUpToKeepTopFixed() {
+        #expect(
+            PanelGeometry.fixedTopOriginY(
+                currentOriginY: 100,
+                currentHeight: 400,
+                newHeight: 300
+            ) == 200
+        )
+    }
+
+    @Test func unchangedHeightKeepsOrigin() {
+        #expect(
+            PanelGeometry.fixedTopOriginY(
+                currentOriginY: 42,
+                currentHeight: 300,
+                newHeight: 300
+            ) == 42
+        )
+    }
+
+    @Test func worksAfterDrag() {
+        // Dragged anywhere on screen the invariant holds: same top edge.
+        let originY: CGFloat = 1234.5
+        let height: CGFloat = 350
+        let top = originY + height
+        let newOrigin = PanelGeometry.fixedTopOriginY(
+            currentOriginY: originY,
+            currentHeight: height,
+            newHeight: 480
+        )
+        #expect(newOrigin + 480 == top)
+    }
+}
+
 @Suite("Popover dismissal geometry")
 struct PopoverDismissalTests {
     private static let panel = NSRect(x: 100, y: 100, width: 480, height: 300)

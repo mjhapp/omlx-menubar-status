@@ -12,8 +12,8 @@ struct MenuBarContent: View {
     var pinState: PinState = PinState()
     /// Toggles the floating window.
     var onTogglePin: () -> Void = {}
-    /// When non-nil, shows a close button that also unpins — the floating
-    /// window's "x".
+    /// When non-nil, enables the close button shown while pinned, which
+    /// closes the window and unpins it.
     var onClose: (() -> Void)? = nil
     /// Reports the rendered content size so the hosting panel can resize
     /// while staying pinned to its top edge.
@@ -209,12 +209,12 @@ struct MenuBarContent: View {
 
             Spacer(minLength: 0)
 
-            if let onClose {
+            if pinState.isPinned, let onClose {
                 Button(action: onClose) {
                     Image(systemName: "xmark")
                 }
-                .help("Close floating window")
-                .accessibilityLabel("Close floating window")
+                .help("Close and unpin window")
+                .accessibilityLabel("Close and unpin window")
             }
         }
         .buttonStyle(.bordered)
@@ -263,5 +263,17 @@ struct EmptyStateView: View {
 #Preview("Online") {
     MenuBarContent(monitor: PreviewMonitors.busy, onOpenSettings: {})
         .preferredColorScheme(.dark)
+}
+
+#Preview("Pinned") {
+    let state = PinState()
+    state.isPinned = true
+    return MenuBarContent(
+        monitor: PreviewMonitors.busy,
+        onOpenSettings: {},
+        pinState: state,
+        onClose: {}
+    )
+    .preferredColorScheme(.dark)
 }
 #endif
