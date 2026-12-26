@@ -2,7 +2,10 @@ import SwiftUI
 
 /// Live statistics, memory, and per-model activity, shown while connected.
 struct OnlineContentView: View {
-    let monitor: StatusMonitor
+    let coordinator: FleetCoordinator
+
+    /// The selected server's live state.
+    private var monitor: StatusMonitor { coordinator.selectedMonitor }
 
     private static let dash = "—"
 
@@ -79,12 +82,9 @@ struct OnlineContentView: View {
         return "\(active) / \(waiting)"
     }
 
+    /// Every configured server, not just the selected one.
     private var fleet: [ServerFleetEntry] {
-        ServerFleet.entries(
-            endpointURL: monitor.endpointURL,
-            phase: monitor.connectionPhase,
-            liveGenerationRate: monitor.snapshot?.activity?.liveGenerationRate
-        )
+        coordinator.fleetEntries
     }
 
     // MARK: - Models
@@ -116,7 +116,7 @@ struct OnlineContentView: View {
 
 #if DEBUG
 #Preview("Online content") {
-    OnlineContentView(monitor: PreviewMonitors.busy)
+    OnlineContentView(coordinator: PreviewFleets.busy)
         .padding(12)
         .frame(width: 480)
         .preferredColorScheme(.dark)

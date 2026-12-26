@@ -19,6 +19,25 @@ struct DisplayModelTests {
         #expect(ServerIdentity(url: url).displayName == expected)
     }
 
+    // MARK: - ServerConfig
+
+    @Test("A server's display name prefers the custom name, then the host")
+    func serverConfigDisplayName() throws {
+        let url = try #require(URL(string: "http://xcalibur:8000"))
+        #expect(ServerConfig(endpointURL: url).displayName == "xcalibur")
+        #expect(
+            ServerConfig(endpointURL: url, customName: "Lab box").displayName
+                == "Lab box"
+        )
+        // Blank custom names fall back to the host derivation.
+        #expect(
+            ServerConfig(endpointURL: url, customName: "   ").displayName
+                == "xcalibur"
+        )
+        let local = try #require(URL(string: "http://localhost:8000"))
+        #expect(ServerConfig(endpointURL: local).displayName == "localhost (local)")
+    }
+
     // MARK: - StatusPill
 
     @Test("Offline, unauthorized, and not-configured phases label directly")
@@ -182,5 +201,112 @@ struct DisplayModelTests {
         )
         #expect(CacheBarMetrics(cache: unavailable).fillFraction == nil)
         #expect(CacheBarMetrics(cache: nil).fillFraction == nil)
+    }
+
+    // MARK: - MenuBarMetricLabel
+
+    private func snapshot(
+        stats: ServerStats? = nil,
+        activity: ServerActivity? = nil
+    ) -> ServerSnapshot {
+        ServerSnapshot(stats: stats, activity: activity, updatedAt: .now)
+    }
+
+    @Test("Off never labels")
+    func metricOff() {
+        #expect(
+            MenuBarMetricLabel.make(
+                metric: .off,
+                snapshot: snapshot(activity: ServerActivity(models: [], memory: nil))
+            ) == nil
+        )
+    }
+
+    @Test("Every metric is bolt-only without a snapshot")
+    func metricWithoutSnapshot() {
+        for metric in MenuBarMetric.allCases {
+            #expect(MenuBarMetricLabel.make(metric: metric, snapshot: nil) == nil)
+        }
+    }
+
+    @Test("Live rate reports 0 t/s while idle, the summed rate when busy")
+    func metricLiveRate() {
+        let idle = ServerActivity(models: [], totalActiveRequests: 0, memory: nil)
+        #expect(
+            MenuBarMetricLabel.make(metric: .liveTokenRate, snapshot: snapshot(activity: idle))
+                == "0 t/s"
+        )
+
+        let busy = ServerActivity(
+            models: [], totalActiveRequests: 1, memory: nil, liveGenerationRate: 84.2
+        )
+        #expect(
+            MenuBarMetricLabel.make(
+                metric: .liveTokenRate, snapshot: snapshot(activity: busy)
+            ) == "84 t/s"
+        )
+    }
+
+    @Test("Memory percent rounds from used over max")
+    func metricMemoryPercent() {
+        let stats = ServerStats(
+            memory: MemoryUsage(
+                usedBytes: 31_501_724_030,
+                maxBytes: 88_573_582_832,
+                pressureLevel: "ok"
+            )
+        )
+        #expect(
+            MenuBarMetricLabel.make(
+                metric: .memoryPercent, snapshot: snapshot(stats: stats)
+            ) == "36%"
+        )
+        // Missing bytes stay bolt-only rather than lying with a zero.
+        #expect(
+            MenuBarMetricLabel.make(
+                metric: .memoryPercent, snapshot: snapshot(stats: ServerStats())
+            ) == nil
+        )
+    }
+
+    @Test("Cache percent respects budget and unavailability")
+    func metricCachePercent() {
+        let cache = SSDCacheUsage(
+            totalBytes: 13_314_398_617, totalFiles: 312,
+            diskMaxBytes: 53_687_091_200, isUnavailable: false
+        )
+        let stats = ServerStats(ssdCache: cache)
+        #expect(
+            MenuBarMetricLabel.make(
+                metric: .cachePercent, snapshot: snapshot(stats: stats)
+            ) == "25%"
+        )
+
+        let unavailable = ServerStats(
+            ssdCache: SSDCacheUsage(
+                totalBytes: 13_314_398_617, totalFiles: 312,
+                diskMaxBytes: 53_687_091_200, isUnavailable: true
+            )
+        )
+        #expect(
+            MenuBarMetricLabel.make(
+                metric: .cachePercent, snapshot: snapshot(stats: unavailable)
+            ) == nil
+        )
+    }
+
+    @Test("Average generation rate labels only when reported")
+    func metricAverageRate() {
+        let stats = ServerStats(averageGenerationTokensPerSecond: 71.6)
+        #expect(
+            MenuBarMetricLabel.make(
+                metric: .averageGenerationRate, snapshot: snapshot(stats: stats)
+            ) == "72 t/s"
+        )
+        #expect(
+            MenuBarMetricLabel.make(
+                metric: .averageGenerationRate, snapshot: snapshot(stats: ServerStats())
+            ) == nil
+        )
     }
 }

@@ -1,11 +1,31 @@
 import Foundation
 
-/// User-editable server settings: endpoint URL and polling interval.
+/// User-editable settings: the server list, selected server, polling
+/// interval, and menubar metric.
 protocol ServerConfigurationStore: Sendable {
-    var endpointURL: URL? { get }
+    /// All configured servers, in display order. The same URL may appear
+    /// more than once; each entry is distinct.
+    var servers: [ServerConfig] { get }
+    func setServers(_ servers: [ServerConfig])
+    /// The server the dashboard and menubar follow; nil falls back to
+    /// the first server, if any.
+    var selectedServerID: String? { get }
+    func setSelectedServerID(_ id: String?)
     var pollingInterval: TimeInterval { get }
-    func setEndpointURL(_ url: URL?)
+    var menuBarMetric: MenuBarMetric { get }
     func setPollingInterval(_ interval: TimeInterval)
+    func setMenuBarMetric(_ metric: MenuBarMetric)
+}
+
+extension ServerConfigurationStore {
+    /// The selected server, falling back to the first configured one.
+    /// Nil only when no servers are configured.
+    var selectedServer: ServerConfig? {
+        if let selectedServerID {
+            return servers.first { $0.id == selectedServerID }
+        }
+        return servers.first
+    }
 }
 
 /// UserDefaults-backed implementation. Only non-sensitive settings live
@@ -15,8 +35,12 @@ struct UserDefaultsConfigurationStore: ServerConfigurationStore {
     static let minimumPollingInterval: TimeInterval = 0.5
 
     enum Keys {
+        /// Legacy single-server endpoint; consumed once by migration.
         static let endpointURL = "server.endpointURL"
         static let pollingInterval = "server.pollingInterval"
+        static let menuBarMetric = "menubar.metric"
+        static let servers = "servers.list"
+        static let selectedServerID = "servers.selectedID"
     }
 
     /// Apple documents `UserDefaults` as thread-safe; the box just makes
@@ -34,12 +58,55 @@ struct UserDefaultsConfigurationStore: ServerConfigurationStore {
 
     private var defaults: UserDefaults { box.defaults }
 
-    var endpointURL: URL? {
-        guard let saved = defaults.string(forKey: Keys.endpointURL), !saved.isEmpty else {
-            return nil
+    // MARK: - Servers
+
+    /// Reads the persisted list, migrating a legacy single endpoint on
+    /// first run. Corrupt JSON reads as an empty list.
+    var servers: [ServerConfig] {
+        if let data = defaults.data(forKey: Keys.servers) {
+            let decoded = try? JSONDecoder().decode([ServerConfig].self, from: data)
+            return decoded ?? []
         }
-        return URL(string: saved)
+        guard let legacy = defaults.string(forKey: Keys.endpointURL),
+              !legacy.isEmpty,
+              let url = URL(string: legacy)
+        else {
+            return []
+        }
+        // One-time migration: seed the list from the legacy endpoint and
+        // retire the legacy key so this never runs again.
+        let migrated = [ServerConfig(endpointURL: url)]
+        if let data = try? JSONEncoder().encode(migrated) {
+            defaults.set(data, forKey: Keys.servers)
+        }
+        defaults.removeObject(forKey: Keys.endpointURL)
+        return migrated
     }
+
+    func setServers(_ servers: [ServerConfig]) {
+        if let data = try? JSONEncoder().encode(servers) {
+            defaults.set(data, forKey: Keys.servers)
+        }
+        // Drop a stale selection that no longer exists.
+        if let selectedServerID,
+           !servers.contains(where: { $0.id == selectedServerID }) {
+            defaults.removeObject(forKey: Keys.selectedServerID)
+        }
+    }
+
+    var selectedServerID: String? {
+        defaults.string(forKey: Keys.selectedServerID)
+    }
+
+    func setSelectedServerID(_ id: String?) {
+        if let id {
+            defaults.set(id, forKey: Keys.selectedServerID)
+        } else {
+            defaults.removeObject(forKey: Keys.selectedServerID)
+        }
+    }
+
+    // MARK: - Polling
 
     var pollingInterval: TimeInterval {
         let saved = defaults.double(forKey: Keys.pollingInterval)
@@ -49,18 +116,26 @@ struct UserDefaultsConfigurationStore: ServerConfigurationStore {
         return saved
     }
 
-    func setEndpointURL(_ url: URL?) {
-        if let url {
-            defaults.set(url.absoluteString, forKey: Keys.endpointURL)
-        } else {
-            defaults.removeObject(forKey: Keys.endpointURL)
-        }
-    }
-
     func setPollingInterval(_ interval: TimeInterval) {
         defaults.set(
             max(Self.minimumPollingInterval, interval),
             forKey: Keys.pollingInterval
         )
+    }
+
+    // MARK: - Menubar metric
+
+    /// Unknown or corrupt values fall back to `.off`.
+    var menuBarMetric: MenuBarMetric {
+        guard let saved = defaults.string(forKey: Keys.menuBarMetric),
+              let metric = MenuBarMetric(rawValue: saved)
+        else {
+            return .off
+        }
+        return metric
+    }
+
+    func setMenuBarMetric(_ metric: MenuBarMetric) {
+        defaults.set(metric.rawValue, forKey: Keys.menuBarMetric)
     }
 }

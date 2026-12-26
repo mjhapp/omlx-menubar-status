@@ -2,20 +2,22 @@
 
 Deferred work, roughly in the order it was requested.
 
-## 1. Menu bar icon metric selection
+## ~~1. Menu bar icon metric selection~~ (done)
 
-Settings option for what the menubar icon shows: a chosen metric (e.g.
-live generation rate) or **none** — in which case the icon falls back to
-the plain lightning bolt. Touches `MenuBarStatus`, `SettingsFormModel`,
-`UserDefaultsConfigurationStore`, and `StatusItemController.updateIcon()`.
+Shipped on `feature/menubar-metric-picker`: Settings picker with Off
+(default), Current tokens/sec (0 t/s when idle), Memory used, KV cache
+used, and Average generation tokens/sec. The bolt keeps its existing
+behavior; the metric renders beside it.
 
-## 2. Multiple oMLX servers
+## ~~2. Multiple oMLX servers~~ (done)
 
-The original Phase 2: a server config list in Settings (the same server
-added twice must be allowed), per-server Keychain namespacing, a fleet
-coordinator with one `StatusMonitor` per server, persisted
-`selectedServerId`, and wiring the Settings server-list editor into the
-existing fleet grid UI.
+Shipped on `feature/multi-server`: `ServerConfig` list with UUID
+identities (the same server added twice is allowed), optional custom
+names, per-server Keychain accounts with one-time legacy-key migration,
+a `FleetCoordinator` running one `StatusMonitor` per server with
+identity-preserving reloads, persisted selection (the menubar icon
+follows the selected server), a fleet-wide stats-scope switch, and a
+Settings server-list editor with per-row URL, name, and API key.
 
 ## 3. Floating-window layout options
 

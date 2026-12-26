@@ -15,37 +15,47 @@ struct OMLXMenubarStatusApp: App {
     }
 }
 
-/// App composition root: builds the stores and monitor, then owns the
-/// status item and its windows. Replaces the old `MenuBarExtra` scene,
+/// App composition root: builds the stores, the fleet coordinator, and
+/// the status item's windows. Replaces the old `MenuBarExtra` scene,
 /// whose window SwiftUI closed on focus loss.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var monitor: StatusMonitor?
+    private var coordinator: FleetCoordinator?
     private var settingsWindow: SettingsWindowController?
     private var statusController: StatusItemController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let configuration = UserDefaultsConfigurationStore()
-        let keys = KeychainAPIKeyStore()
-        let monitor = StatusMonitor(
-            apiKeyStore: keys,
-            configurationStore: configuration
+        let keyStoreFactory = KeychainServerAPIKeyStoreFactory()
+        // One-time migration: move the legacy single-server key into the
+        // selected server's per-server entry before any monitor reads it.
+        if let server = configuration.selectedServer {
+            try? LegacyAPIKeyMigration.migrate(
+                into: server.id,
+                legacy: KeychainAPIKeyStore(),
+                perServer: keyStoreFactory
+            )
+        }
+        let coordinator = FleetCoordinator(
+            configurationStore: configuration,
+            keyStoreFactory: keyStoreFactory
         )
         let settingsWindow = SettingsWindowController {
             SettingsFormModel(
                 configurationStore: configuration,
-                apiKeyStore: keys,
-                monitorControl: monitor,
+                keyStoreFactory: keyStoreFactory,
+                monitorControl: coordinator,
                 loginItems: SMAppServiceLoginItem()
             )
         }
         let statusController = StatusItemController(
-            monitor: monitor,
+            coordinator: coordinator,
+            configurationStore: configuration,
             onOpenSettings: { settingsWindow.show() }
         )
-        self.monitor = monitor
+        self.coordinator = coordinator
         self.settingsWindow = settingsWindow
         self.statusController = statusController
-        monitor.restart()
+        coordinator.reload()
     }
 }

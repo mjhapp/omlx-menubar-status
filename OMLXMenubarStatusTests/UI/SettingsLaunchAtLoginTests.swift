@@ -13,7 +13,7 @@ struct SettingsLaunchAtLoginTests {
         let reloader = RecordingMonitorReloader()
         let model = SettingsFormModel(
             configurationStore: MockConfigurationStore(),
-            apiKeyStore: MockAPIKeyStore(),
+            keyStoreFactory: MockServerAPIKeyStoreFactory(),
             monitorControl: reloader,
             loginItems: loginItems
         )

@@ -9,6 +9,46 @@ protocol APIKeyStore: Sendable {
     func delete() throws
 }
 
+/// Hands out one key store per configured server. Each server's Keychain
+/// account is its server ID, so the same URL added twice gets two
+/// independent key entries.
+protocol ServerAPIKeyStoreFactory: Sendable {
+    func keyStore(for serverID: String) -> any APIKeyStore
+}
+
+struct KeychainServerAPIKeyStoreFactory: ServerAPIKeyStoreFactory {
+    private let service: String
+
+    init(service: String = "com.marshallhapp.OMLXMenubarStatus.apiKey") {
+        self.service = service
+    }
+
+    func keyStore(for serverID: String) -> any APIKeyStore {
+        KeychainAPIKeyStore(service: service, account: serverID)
+    }
+}
+
+/// Moves the legacy single-server key into a per-server entry.
+///
+/// Runs once: after the copy the legacy entry is deleted, so repeated
+/// calls are no-ops. When the per-server entry already holds a key, the
+/// copy is skipped — the per-server entry wins. No key material is ever
+/// logged or surfaced in error text.
+enum LegacyAPIKeyMigration {
+    static func migrate(
+        into serverID: String,
+        legacy: any APIKeyStore,
+        perServer: any ServerAPIKeyStoreFactory
+    ) throws {
+        guard let key = try legacy.currentKey() else { return }
+        let store = perServer.keyStore(for: serverID)
+        if try store.currentKey() == nil {
+            try store.save(key)
+        }
+        try legacy.delete()
+    }
+}
+
 struct KeychainAPIKeyStore: APIKeyStore {
     private let service: String
     private let account: String
