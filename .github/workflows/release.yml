@@ -162,6 +162,52 @@ jobs:
             --title "v${{ steps.version.outputs.tag }}" \
             --notes "Build ${{ steps.version.outputs.build }} (bundle version ${{ steps.version.outputs.short }}). Signed with Developer ID and notarized by Apple."
 
+      - name: Generate signed appcast
+        env:
+          SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
+          SPARKLE_TOOLS_VERSION: "2.11.1"
+        run: |
+          set -euo pipefail
+          # The Sparkle CLI tools ship prebuilt in the release tarball.
+          curl -fsSL -o sparkle.tar.xz \
+            "https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_TOOLS_VERSION}/Sparkle-${SPARKLE_TOOLS_VERSION}.tar.xz"
+          tar xf sparkle.tar.xz ./bin/generate_appcast
+          mkdir -p build/appcast
+          cp "build/Export/$APP_NAME.zip" build/appcast/
+          # Sign each item with the EdDSA key; the private key is
+          # written under umask 077 and removed right after. Enclosures
+          # point at the public release-asset zip URL.
+          umask 077
+          printf '%s' "$SPARKLE_EDDSA_PRIVATE_KEY" > sparkle_eddsa.key
+          ./bin/generate_appcast build/appcast \
+            --ed-key-file sparkle_eddsa.key \
+            --download-url-prefix \
+            "https://github.com/${{ github.repository }}/releases/download/v${{ steps.version.outputs.tag }}/"
+          rm sparkle_eddsa.key sparkle.tar.xz
+          # generate_appcast only signs items whose app carries
+          # SUPublicEDKey; a missing signature here means the feed would
+          # be rejected by installed apps. Fail loudly instead.
+          grep -q "sparkle:edSignature" build/appcast/appcast.xml \
+            || { echo "appcast is unsigned — aborting"; exit 1; }
+
+      - name: Publish appcast to gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          WORK=$(mktemp -d)
+          git clone --depth 1 --branch gh-pages \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+            "$WORK/repo"
+          cp build/appcast/appcast.xml "$WORK/repo/appcast.xml"
+          git -C "$WORK/repo" add appcast.xml
+          git -C "$WORK/repo" commit -m \
+            "appcast: v${{ steps.version.outputs.tag }} (build ${{ steps.version.outputs.build }})"
+          git -C "$WORK/repo" push origin gh-pages
+          rm -rf "$WORK"
+
       - name: Clean up keychain
         if: always()
         run: security delete-keychain "$KEYCHAIN_NAME"
