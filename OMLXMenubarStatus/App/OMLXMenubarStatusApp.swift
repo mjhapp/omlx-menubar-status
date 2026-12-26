@@ -29,7 +29,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let keys = KeychainAPIKeyStore()
         let monitor = StatusMonitor(
             apiKeyStore: keys,
-            configurationStore: configuration
+            endpoint: { configuration.selectedServer?.endpointURL },
+            pollingInterval: { configuration.pollingInterval }
         )
         let settingsWindow = SettingsWindowController {
             SettingsFormModel(

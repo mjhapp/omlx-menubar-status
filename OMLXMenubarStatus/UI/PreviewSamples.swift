@@ -207,7 +207,8 @@ enum PreviewMonitors {
     ) -> StatusMonitor {
         StatusMonitor(
             apiKeyStore: PreviewAPIKeyStore(),
-            configurationStore: PreviewConfigurationStore(),
+            endpoint: { URL(string: "http://192.168.1.20:8000") },
+            pollingInterval: { 2 },
             makeAPI: { _, _ in
                 throw OMLXAdminError.transport("Preview monitors do not poll.")
             },

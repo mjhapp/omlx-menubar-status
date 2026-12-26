@@ -3,6 +3,9 @@ import Testing
 
 @testable import OMLXMenubarStatus
 
+/// File-scope so the `@Sendable` polling closures can capture it.
+private let testEndpoint: URL? = URL(string: "http://192.168.1.20:8000")
+
 @MainActor
 struct StatusMonitorTests {
     private let statsInterval = 5.0
@@ -10,12 +13,13 @@ struct StatusMonitorTests {
 
     private func makeMonitor(
         api: MockOMLXAdminAPI,
-        config: MockConfigurationStore,
-        clock: FakeClock
+        clock: FakeClock,
+        endpoint: URL? = nil
     ) -> StatusMonitor {
         StatusMonitor(
             apiKeyStore: MockAPIKeyStore(),
-            configurationStore: config,
+            endpoint: { endpoint },
+            pollingInterval: { 2 },
             makeAPI: { _, _ in api },
             sleep: clock.makeSleep(),
             statsInterval: statsInterval,
@@ -23,16 +27,10 @@ struct StatusMonitorTests {
         )
     }
 
-    private func configuredStore() throws -> MockConfigurationStore {
-        let store = MockConfigurationStore()
-        store.endpointURL = try #require(URL(string: "http://192.168.1.20:8000"))
-        return store
-    }
-
     @Test("No endpoint means not configured and no polling")
     func notConfigured() async throws {
         let api = MockOMLXAdminAPI()
-        let monitor = makeMonitor(api: api, config: MockConfigurationStore(), clock: FakeClock())
+        let monitor = makeMonitor(api: api, clock: FakeClock())
 
         monitor.restart()
 
@@ -52,7 +50,7 @@ struct StatusMonitorTests {
             try decodeFixture(ServerStatsDTO.self, Fixtures.statsFull)
         }
         let clock = FakeClock()
-        let monitor = makeMonitor(api: api, config: try configuredStore(), clock: clock)
+        let monitor = makeMonitor(api: api, clock: clock, endpoint: testEndpoint)
 
         monitor.restart()
         try await waitFor("snapshot from both endpoints") {
@@ -85,7 +83,8 @@ struct StatusMonitorTests {
         let clock = FakeClock()
         let monitor = StatusMonitor(
             apiKeyStore: MockAPIKeyStore(),
-            configurationStore: try configuredStore(),
+            endpoint: { try? testEndpoint },
+            pollingInterval: { 2 },
             makeAPI: { _, _ in api },
             sleep: clock.makeSleep(),
             statsInterval: 3600,
@@ -114,7 +113,8 @@ struct StatusMonitorTests {
         let clock = FakeClock()
         let monitor = StatusMonitor(
             apiKeyStore: MockAPIKeyStore(),
-            configurationStore: try configuredStore(),
+            endpoint: { testEndpoint },
+            pollingInterval: { 2 },
             makeAPI: { _, _ in api },
             sleep: clock.makeSleep(),
             statsInterval: 3600,
@@ -148,7 +148,7 @@ struct StatusMonitorTests {
         }
 
         let clock = FakeClock()
-        let monitor = makeMonitor(api: api, config: try configuredStore(), clock: clock)
+        let monitor = makeMonitor(api: api, clock: clock, endpoint: testEndpoint)
 
         monitor.restart()
         try await waitFor("recovery to online after one failure") {
@@ -171,7 +171,7 @@ struct StatusMonitorTests {
             try decodeFixture(ServerStatsDTO.self, Fixtures.statsMinimal)
         }
         let clock = FakeClock()
-        let monitor = makeMonitor(api: api, config: try configuredStore(), clock: clock)
+        let monitor = makeMonitor(api: api, clock: clock, endpoint: testEndpoint)
 
         monitor.restart()
         try await waitFor("the first poll to arrive in session scope") {
@@ -200,7 +200,7 @@ struct StatusMonitorTests {
             DeviceInfoDTO(chipName: "M5", chipVariant: "Max", memoryGb: 64, gpuCores: 40)
         }
         let clock = FakeClock()
-        let monitor = makeMonitor(api: api, config: try configuredStore(), clock: clock)
+        let monitor = makeMonitor(api: api, clock: clock, endpoint: testEndpoint)
 
         monitor.restart()
         try await waitFor("device info to arrive") {
@@ -225,7 +225,7 @@ struct StatusMonitorTests {
         }
         api.setDeviceInfoHandler { throw OMLXAdminError.server(statusCode: 500) }
         let clock = FakeClock()
-        let monitor = makeMonitor(api: api, config: try configuredStore(), clock: clock)
+        let monitor = makeMonitor(api: api, clock: clock, endpoint: testEndpoint)
 
         monitor.restart()
         try await waitFor("activity to arrive") { monitor.snapshot?.activity != nil }
@@ -244,9 +244,8 @@ struct StatusMonitorTests {
         api.setStatsHandler { _ in
             try decodeFixture(ServerStatsDTO.self, Fixtures.statsMinimal)
         }
-        let config = try configuredStore()
         let clock = FakeClock()
-        let monitor = makeMonitor(api: api, config: config, clock: clock)
+        let monitor = makeMonitor(api: api, clock: clock, endpoint: testEndpoint)
 
         monitor.restart()
         try await waitFor("the first run to poll") { api.activityCallCount >= 1 }

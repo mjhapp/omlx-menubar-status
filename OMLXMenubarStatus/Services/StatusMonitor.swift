@@ -31,7 +31,8 @@ final class StatusMonitor {
     private(set) var endpointURL: URL?
 
     private let apiKeyStore: any APIKeyStore
-    private let configurationStore: any ServerConfigurationStore
+    private let endpoint: @Sendable () -> URL?
+    private let pollingInterval: @Sendable () -> TimeInterval
     private let makeAPI: @Sendable (URL, String?) throws -> any OMLXAdminAPI
     private let sleep: @Sendable (TimeInterval) async throws -> Void
     private let statsInterval: TimeInterval
@@ -41,9 +42,15 @@ final class StatusMonitor {
     private var statsTask: Task<Void, Never>?
     private var deviceInfoTask: Task<Void, Never>?
 
+    /// One monitor polls exactly one server. The endpoint and interval are
+    /// closures so a fleet of monitors can share the global polling
+    /// interval while each keeps its own endpoint and key store.
     init(
         apiKeyStore: any APIKeyStore,
-        configurationStore: any ServerConfigurationStore,
+        endpoint: @escaping @Sendable () -> URL?,
+        pollingInterval: @escaping @Sendable () -> TimeInterval = {
+            UserDefaultsConfigurationStore.defaultPollingInterval
+        },
         makeAPI: @escaping @Sendable (URL, String?) throws -> any OMLXAdminAPI = { url, apiKey in
             OMLXHTTPClient(baseURL: url, apiKey: apiKey)
         },
@@ -56,7 +63,8 @@ final class StatusMonitor {
         initialDeviceInfo: DeviceInfo? = nil
     ) {
         self.apiKeyStore = apiKeyStore
-        self.configurationStore = configurationStore
+        self.endpoint = endpoint
+        self.pollingInterval = pollingInterval
         self.makeAPI = makeAPI
         self.sleep = sleep
         self.statsInterval = statsInterval
@@ -66,23 +74,23 @@ final class StatusMonitor {
         snapshot = initialState?.snapshot
         connectionPhase = initialState?.phase ?? .notConfigured
         deviceInfo = initialDeviceInfo
-        endpointURL = configurationStore.selectedServer?.endpointURL
+        endpointURL = endpoint()
     }
 
-    /// Re-reads configuration and restarts both polling loops. Call after
+    /// Re-reads the endpoint and restarts both polling loops. Call after
     /// any settings change (URL, polling interval, or API key).
     func restart() {
         stop()
-        guard let endpoint = configurationStore.selectedServer?.endpointURL else {
+        guard let serverEndpoint = endpoint() else {
             endpointURL = nil
             connectionPhase = .notConfigured
             return
         }
-        endpointURL = endpoint
+        endpointURL = serverEndpoint
 
         let api: any OMLXAdminAPI
         do {
-            api = try makeAPI(endpoint, try apiKeyStore.currentKey())
+            api = try makeAPI(serverEndpoint, try apiKeyStore.currentKey())
         } catch {
             Logger.omlxStatus.error("Polling not started; server credentials are unavailable.")
             connectionPhase = .offline
@@ -156,7 +164,7 @@ final class StatusMonitor {
                     apply(stats: try await api.fetchStats(scope: statsScope))
                 }
                 nextInterval = target == .activity
-                    ? configurationStore.pollingInterval
+                    ? pollingInterval()
                     : statsInterval
             } catch is CancellationError {
                 return
