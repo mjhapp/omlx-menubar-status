@@ -1,0 +1,57 @@
+name: Bug report
+description: Something not working in the app?
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. The more precise the
+        versions, the faster the fix.
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      description: Shown in small print at the bottom-right of the dashboard.
+      placeholder: e.g. 0.3
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+      placeholder: e.g. 26.1
+    validations:
+      required: true
+  - type: input
+    id: omllx-version
+    attributes:
+      label: oMLX server version (if relevant)
+      placeholder: e.g. 1.2.0
+    validations:
+      required: false
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you expected to happen, and what actually happened.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I am running the latest release
+          required: true
+        - label: I have searched existing issues and this is not a duplicate
+          required: true
