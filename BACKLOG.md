@@ -2,12 +2,12 @@
 
 Deferred work, roughly in the order it was requested.
 
-## 1. Menu bar icon metric selection
+## ~~1. Menu bar icon metric selection~~ (done)
 
-Settings option for what the menubar icon shows: a chosen metric (e.g.
-live generation rate) or **none** — in which case the icon falls back to
-the plain lightning bolt. Touches `MenuBarStatus`, `SettingsFormModel`,
-`UserDefaultsConfigurationStore`, and `StatusItemController.updateIcon()`.
+Shipped on `feature/menubar-metric-picker`: Settings picker with Off
+(default), Current tokens/sec (0 t/s when idle), Memory used, KV cache
+used, and Average generation tokens/sec. The bolt keeps its existing
+behavior; the metric renders beside it.
 
 ## 2. Multiple oMLX servers
 
