@@ -216,6 +216,12 @@ struct MenuBarContent: View {
 
             Spacer(minLength: 0)
 
+            Text(AppVersion.label())
+                .font(.caption2)
+                .monospaced()
+                .foregroundStyle(.tertiary)
+                .accessibilityLabel("Version \(AppVersion.shortVersion())")
+
             if placementState.placement == .floating, let onClose {
                 Button(action: onClose) {
                     Image(systemName: "xmark")
