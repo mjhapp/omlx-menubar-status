@@ -27,9 +27,13 @@ coloring, SSD cache efficiency, and per-model activity.
 
 ## Install
 
-1. Download `OMLXMenubarStatus.zip` from
-   [Releases](../../releases) and unzip it.
-2. Drag `OMLXMenubarStatus.app` to your Applications folder.
+1. Download `OMLXMenubarStatus.dmg` from
+   [Releases](../../releases).
+2. Open the disk image and drag **OMLX Menubar Status** to your
+   Applications folder.
+
+To update, download the newest release's DMG and drag the app over the
+installed copy — Finder offers to replace it.
 
 Official releases are signed with a Developer ID certificate and notarized
 by Apple — macOS opens them with no Gatekeeper warnings.

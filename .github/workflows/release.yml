@@ -128,10 +128,27 @@ jobs:
           zip -qr "$APP_NAME.zip" "$APP_NAME.app"
           shasum -a 256 "$APP_NAME.zip" > "$APP_NAME.zip.sha256"
 
+      - name: Package DMG (after staple)
+        run: |
+          STAGE=build/dmg-staging
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE"
+          cp -R "build/Export/$APP_NAME.app" "$STAGE/"
+          ln -s /Applications "$STAGE/Applications"
+          # diskutil, not hdiutil: hdiutil create is deprecated on macOS 26.
+          diskutil image create from "$STAGE" \
+            --volumeName "OMLX Menubar Status" --format UDZO \
+            "build/Export/$APP_NAME.dmg"
+          codesign --sign "Developer ID Application" --timestamp \
+            "build/Export/$APP_NAME.dmg"
+          shasum -a 256 "build/Export/$APP_NAME.dmg" \
+            > "build/Export/$APP_NAME.dmg.sha256"
+
       - name: Verify notarization
         run: |
           spctl -a -t exec -vv build/Export/OMLXMenubarStatus.app
           codesign --verify --deep --strict build/Export/OMLXMenubarStatus.app
+          codesign --verify build/Export/OMLXMenubarStatus.dmg
 
       - name: Publish GitHub Release
         env:
@@ -140,6 +157,8 @@ jobs:
           gh release create "v${{ steps.version.outputs.tag }}" \
             build/Export/OMLXMenubarStatus.zip \
             build/Export/OMLXMenubarStatus.zip.sha256 \
+            build/Export/OMLXMenubarStatus.dmg \
+            build/Export/OMLXMenubarStatus.dmg.sha256 \
             --title "v${{ steps.version.outputs.tag }}" \
             --notes "Build ${{ steps.version.outputs.build }} (bundle version ${{ steps.version.outputs.short }}). Signed with Developer ID and notarized by Apple."
 
