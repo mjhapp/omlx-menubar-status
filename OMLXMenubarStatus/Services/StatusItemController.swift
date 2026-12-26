@@ -2,6 +2,15 @@ import AppKit
 import Observation
 import SwiftUI
 
+/// User-controlled pin state for the status window. Session-only by
+/// design: the app always starts in the unpinned dropdown mode.
+@Observable
+final class PinState {
+    /// When true, the dashboard also shows in a floating window that stays
+    /// above other windows until closed with its "x" or unpinned.
+    var isPinned = false
+}
+
 /// Pure dismissal geometry for the dropdown panel.
 enum PopoverDismissal {
     /// A click dismisses the dropdown when it lands outside both the panel
@@ -34,6 +43,8 @@ final class StatusItemController: NSObject {
 
     private let statusItem: NSStatusItem
     private let dropdown: NSPanel
+    private let pinState = PinState()
+    private var floating: NSPanel?
     private var monitors: [Any] = []
     private var topAnchorY: CGFloat = 0
 
@@ -50,7 +61,7 @@ final class StatusItemController: NSObject {
             button.target = self
             button.action = #selector(toggleDropdown)
         }
-        dropdown.contentView = NSHostingView(rootView: content())
+        dropdown.contentView = NSHostingView(rootView: content(isFloating: false))
         updateIcon()
         startObserving()
 
@@ -65,13 +76,18 @@ final class StatusItemController: NSObject {
 
     // MARK: - Content
 
-    private func content() -> MenuBarContent {
+    private func content(isFloating: Bool) -> MenuBarContent {
         MenuBarContent(
             monitor: monitor,
             onOpenSettings: onOpenSettings,
+            pinState: pinState,
+            onTogglePin: { [weak self] in self?.togglePin() },
+            onClose: isFloating
+                ? { [weak self] in self?.unpin() }
+                : nil,
             onContentSizeChange: { [weak self] size in
                 MainActor.assumeIsolated {
-                    self?.applyContentSize(size)
+                    self?.applyContentSize(size, floating: isFloating)
                 }
             }
         )
@@ -99,15 +115,15 @@ final class StatusItemController: NSObject {
         return panel
     }
 
-    /// Shows the dropdown just below the status button, clamped to the
-    /// screen's visible frame.
-    private func present() {
-        let height = (dropdown.contentView as? NSHostingView<MenuBarContent>)?
+    /// Shows a panel just below the status button, clamped to the screen's
+    /// visible frame.
+    private func present(_ panel: NSPanel) {
+        let height = (panel.contentView as? NSHostingView<MenuBarContent>)?
             .fittingSize.height
-            ?? dropdown.frame.height
+            ?? panel.frame.height
         guard let screen = statusItem.button?.window?.screen ?? NSScreen.main
         else {
-            dropdown.orderFrontRegardless()
+            panel.orderFrontRegardless()
             return
         }
         let buttonFrame = statusItem.button?.window?.frame ?? .zero
@@ -118,7 +134,7 @@ final class StatusItemController: NSObject {
         )
         let top = buttonFrame.minY - Self.anchorGap
         topAnchorY = top
-        dropdown.setFrame(
+        panel.setFrame(
             NSRect(
                 x: x,
                 y: top - height,
@@ -127,17 +143,18 @@ final class StatusItemController: NSObject {
             ),
             display: true
         )
-        dropdown.orderFrontRegardless()
+        panel.orderFrontRegardless()
     }
 
-    /// Keeps the panel pinned to its top edge while the content grows or
+    /// Keeps a panel pinned to its top edge while the content grows or
     /// shrinks (online vs. offline states, model list).
-    private func applyContentSize(_ size: CGSize) {
-        guard dropdown.isVisible else { return }
-        var frame = dropdown.frame
+    private func applyContentSize(_ size: CGSize, floating: Bool) {
+        let panel = floating ? self.floating : self.dropdown
+        guard let panel, panel.isVisible else { return }
+        var frame = panel.frame
         frame.size = NSSize(width: Self.panelWidth, height: max(size.height, 1))
         frame.origin.y = topAnchorY - frame.size.height
-        dropdown.setFrame(frame, display: true)
+        panel.setFrame(frame, display: true)
     }
 
     // MARK: - Interaction
@@ -147,8 +164,35 @@ final class StatusItemController: NSObject {
             dropdown.orderOut(nil)
         } else {
             installClickMonitors()
-            present()
+            present(dropdown)
         }
+    }
+
+    // MARK: - Pinning
+
+    private func togglePin() {
+        pinState.isPinned.toggle()
+        if pinState.isPinned {
+            let panel = floating ?? Self.makePanel()
+            if panel.contentView == nil {
+                panel.contentView = NSHostingView(
+                    rootView: content(isFloating: true)
+                )
+            }
+            floating = panel
+            present(panel)
+        } else {
+            closeFloating()
+        }
+    }
+
+    private func unpin() {
+        pinState.isPinned = false
+        closeFloating()
+    }
+
+    private func closeFloating() {
+        floating?.orderOut(nil)
     }
 
     /// Closes the dropdown when a click lands outside of it and outside of

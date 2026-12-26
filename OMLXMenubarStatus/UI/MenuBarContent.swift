@@ -7,6 +7,14 @@ struct MenuBarContent: View {
     let monitor: StatusMonitor
     /// Invoked by the Settings button; provided by the app composition root.
     let onOpenSettings: () -> Void
+    /// Reflected by the footer's pin button; shared across the dropdown
+    /// and floating windows so both show the same state.
+    var pinState: PinState = PinState()
+    /// Toggles the floating window.
+    var onTogglePin: () -> Void = {}
+    /// When non-nil, shows a close button that also unpins — the floating
+    /// window's "x".
+    var onClose: (() -> Void)? = nil
     /// Reports the rendered content size so the hosting panel can resize
     /// while staying pinned to its top edge.
     var onContentSizeChange: (CGSize) -> Void = { _ in }
@@ -184,6 +192,14 @@ struct MenuBarContent: View {
             .help("Refresh")
             .accessibilityLabel("Refresh")
 
+            Button(action: onTogglePin) {
+                Image(systemName: pinState.isPinned ? "pin.fill" : "pin")
+            }
+            .help(pinState.isPinned ? "Unpin window" : "Pin window open")
+            .accessibilityLabel(
+                pinState.isPinned ? "Unpin window" : "Pin window open"
+            )
+
             Button { NSApplication.shared.terminate(nil) } label: {
                 Image(systemName: "power")
             }
@@ -192,6 +208,14 @@ struct MenuBarContent: View {
             .accessibilityLabel("Quit")
 
             Spacer(minLength: 0)
+
+            if let onClose {
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                }
+                .help("Close floating window")
+                .accessibilityLabel("Close floating window")
+            }
         }
         .buttonStyle(.bordered)
         .controlSize(.small)

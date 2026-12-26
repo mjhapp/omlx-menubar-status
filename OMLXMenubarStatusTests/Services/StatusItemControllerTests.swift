@@ -2,6 +2,21 @@ import AppKit
 import Testing
 @testable import OMLXMenubarStatus
 
+@Suite("Pin state")
+struct PinStateTests {
+    @Test func startsUnpinned() {
+        #expect(!PinState().isPinned)
+    }
+
+    @Test func reflectsToggles() {
+        let state = PinState()
+        state.isPinned = true
+        #expect(state.isPinned)
+        state.isPinned = false
+        #expect(!state.isPinned)
+    }
+}
+
 @Suite("Popover dismissal geometry")
 struct PopoverDismissalTests {
     private static let panel = NSRect(x: 100, y: 100, width: 480, height: 300)
