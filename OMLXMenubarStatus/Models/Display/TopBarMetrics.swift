@@ -11,6 +11,8 @@ struct TopBarMetrics: Equatable, Sendable {
     var memoryPercent: Int?
     /// "41.5%" cache hit rate; nil when unreported.
     var cacheHit: String?
+    /// The server's memory pressure level; drives the value's tint.
+    var pressureLevel: String?
 
     /// Builds the readout from the selected server's latest snapshot.
     static func make(snapshot: ServerSnapshot?) -> TopBarMetrics {
@@ -26,7 +28,8 @@ struct TopBarMetrics: Equatable, Sendable {
             memoryPercent: memoryPercent(memory),
             cacheHit: stats?
                 .cacheEfficiency
-                .map { StatusFormat.percent($0) }
+                .map { StatusFormat.percent($0) },
+            pressureLevel: memory?.pressureLevel
         )
     }
 

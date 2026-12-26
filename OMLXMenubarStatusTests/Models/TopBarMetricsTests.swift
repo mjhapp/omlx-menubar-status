@@ -52,6 +52,31 @@ struct TopBarMetricsTests {
         #expect(metrics.memoryUsed == "29.3GB")
         #expect(metrics.memoryPercent == 46)
         #expect(metrics.cacheHit == "41.5%")
+        #expect(metrics.pressureLevel == "ok")
+    }
+
+    @Test("The pressure level drives the memory value's tint")
+    func pressureLevelPassesThrough() {
+        let memory = MemoryUsage(
+            usedBytes: 1,
+            maxBytes: 2,
+            pressureLevel: "hard"
+        )
+        let activity = ServerActivity(
+            models: [],
+            totalActiveRequests: nil,
+            totalWaitingRequests: nil,
+            memory: memory
+        )
+        let metrics = TopBarMetrics.make(
+            snapshot: ServerSnapshot(
+                stats: nil,
+                activity: activity,
+                updatedAt: .now
+            )
+        )
+        #expect(metrics.pressureLevel == "hard")
+        #expect(MemoryPressureTint.state(metrics.pressureLevel) == .critical)
     }
 
     @Test("Memory falls back to the stats memory when activity has none")

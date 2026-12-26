@@ -126,11 +126,14 @@ struct CardHeadlineMetric: View {
 struct CardFigurePair: View {
     let value: String
     var caption: String?
+    /// Tint for the figure itself; the caption always stays secondary.
+    var tint: Color = .primary
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(value)
                 .font(DashboardTheme.metricFont)
+                .foregroundStyle(tint)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             if let caption {
@@ -254,18 +257,21 @@ struct MemoryCard: View {
         MetricCard(
             title: "Model Memory",
             badge: badge,
-            badgeTint: Self.pressureTint(memory.pressureLevel),
+            badgeTint: MemoryPressureTint.numberTint(memory.pressureLevel),
             badgeStyle: .plain
         ) {
             VStack(alignment: .leading, spacing: DashboardTheme.spaceXXS + 2) {
                 if let usage {
                     CardFigurePair(
                         value: StatusFormat.bytes(usage.used),
-                        caption: "of \(StatusFormat.bytes(usage.total))"
+                        caption: "of \(StatusFormat.bytes(usage.total))",
+                        tint: MemoryPressureTint.numberTint(
+                            memory.pressureLevel
+                        )
                     )
                     TrackBar(
                         fraction: usage.fraction,
-                        tint: Self.pressureTint(memory.pressureLevel),
+                        tint: MemoryPressureTint.barTint(memory.pressureLevel),
                         softFraction: metrics.softFraction,
                         hardFraction: metrics.hardFraction
                     )
@@ -300,16 +306,6 @@ struct MemoryCard: View {
         return StatusFormat.percent(
             Double(usage.used) / Double(usage.total) * 100
         )
-    }
-
-    /// Rust while healthy, warming to orange/red as server pressure
-    /// rises — used for both the percent text and the bar fill.
-    private static func pressureTint(_ level: String?) -> Color {
-        switch level {
-        case "critical", "hard": .red
-        case "soft", "warn", "warning": .orange
-        default: DashboardTheme.memoryAccent
-        }
     }
 }
 
@@ -414,6 +410,35 @@ struct CacheCard: View {
             cache: cache,
             metrics: CacheBarMetrics(cache: cache),
             cachedTokens: 220_210_000
+        )
+    }
+    .padding()
+    .frame(width: 456)
+    .preferredColorScheme(.light)
+}
+
+#Preview("Memory card — pressure ladder") {
+    let makeMemory = { (level: String) in
+        MemoryUsage(
+            usedBytes: 49_000_000_000,
+            maxBytes: 51_570_000_000,
+            pressureLevel: level,
+            softBytes: 46_400_000_000,
+            hardBytes: 48_990_000_000
+        )
+    }
+    return VStack(spacing: DashboardTheme.spaceXS) {
+        MemoryCard(
+            memory: makeMemory("ok"),
+            metrics: MemoryBarMetrics(memory: makeMemory("ok"))
+        )
+        MemoryCard(
+            memory: makeMemory("warn"),
+            metrics: MemoryBarMetrics(memory: makeMemory("warn"))
+        )
+        MemoryCard(
+            memory: makeMemory("hard"),
+            metrics: MemoryBarMetrics(memory: makeMemory("hard"))
         )
     }
     .padding()

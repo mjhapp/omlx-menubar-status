@@ -46,7 +46,8 @@ struct TopBarContent: View {
             metric("Avg", value: metrics.averageGenerationRate)
             metric(
                 "Mem",
-                value: memoryValue(metrics)
+                value: memoryValue(metrics),
+                tint: MemoryPressureTint.numberTint(metrics.pressureLevel)
             )
             metric("Cache Hit", value: metrics.cacheHit)
         }
@@ -60,15 +61,20 @@ struct TopBarContent: View {
     }
 
     /// One "Label: value" pair; "—" keeps the column stable offline.
-    /// The label stays quiet and subordinate while the value reads bold.
-    private func metric(_ label: String, value: String?) -> some View {
+    /// The label stays quiet and subordinate while the value reads bold;
+    /// `tint` overrides the value color (used for memory pressure).
+    private func metric(
+        _ label: String,
+        value: String?,
+        tint: Color = .primary
+    ) -> some View {
         HStack(spacing: 4) {
             Text("\(label):")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text(value ?? "—")
                 .font(.callout.weight(.semibold))
-                .foregroundStyle(.primary)
+                .foregroundStyle(tint)
         }
         .monospacedDigit()
         .fixedSize()
