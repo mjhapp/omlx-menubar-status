@@ -1,0 +1,16 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>OMLXMenubarStatus</title>
+        <item>
+            <title>0.2</title>
+            <pubDate>Sat, 26 Dec 2026 15:05:41 +0000</pubDate>
+            <sparkle:version>2</sparkle:version>
+            <sparkle:shortVersionString>0.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[Build 2 (bundle version 0.2). Signed with Developer ID and notarized by Apple.
+]]></description>
+            <enclosure url="https://github.com/mjhapp/omlx-menubar-status/releases/download/v0/OMLXMenubarStatus.zip" length="544639" type="application/octet-stream"/>
+        </item>
+    </channel>
+</rss>
