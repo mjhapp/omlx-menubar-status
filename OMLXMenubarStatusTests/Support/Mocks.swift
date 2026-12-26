@@ -135,6 +135,12 @@ final class MockConfigurationStore: ServerConfigurationStore, @unchecked Sendabl
         lock.withLock { storedPlacement = placement }
     }
 
+    private var storedTopBarPosition: TopBarPosition?
+    var topBarPosition: TopBarPosition? { lock.withLock { storedTopBarPosition } }
+    func setTopBarPosition(_ position: TopBarPosition?) {
+        lock.withLock { storedTopBarPosition = position }
+    }
+
     /// Test convenience for the single-server era: reads and writes the
     /// first server's endpoint. Setting nil removes it.
     var endpointURL: URL? {

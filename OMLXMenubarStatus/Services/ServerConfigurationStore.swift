@@ -15,9 +15,12 @@ protocol ServerConfigurationStore: Sendable {
     var menuBarMetric: MenuBarMetric { get }
     /// Where the dashboard window lives; persists across launches.
     var windowPlacement: WindowPlacement { get }
+    /// Saved origin of the top-placement bar; nil until the user drags it.
+    var topBarPosition: TopBarPosition? { get }
     func setPollingInterval(_ interval: TimeInterval)
     func setMenuBarMetric(_ metric: MenuBarMetric)
     func setWindowPlacement(_ placement: WindowPlacement)
+    func setTopBarPosition(_ position: TopBarPosition?)
 }
 
 extension ServerConfigurationStore {
@@ -45,6 +48,7 @@ struct UserDefaultsConfigurationStore: ServerConfigurationStore {
         static let servers = "servers.list"
         static let selectedServerID = "servers.selectedID"
         static let windowPlacement = "window.placement"
+        static let topBarPosition = "window.topBarPosition"
     }
 
     /// Apple documents `UserDefaults` as thread-safe; the box just makes
@@ -159,5 +163,23 @@ struct UserDefaultsConfigurationStore: ServerConfigurationStore {
     func setWindowPlacement(_ placement: WindowPlacement) {
         guard placement.isAvailable else { return }
         defaults.set(placement.rawValue, forKey: Keys.windowPlacement)
+    }
+
+    // MARK: - Top bar position
+
+    /// Corrupt JSON reads as nil, which restores the default position.
+    var topBarPosition: TopBarPosition? {
+        guard let data = defaults.data(forKey: Keys.topBarPosition) else {
+            return nil
+        }
+        return try? JSONDecoder().decode(TopBarPosition.self, from: data)
+    }
+
+    func setTopBarPosition(_ position: TopBarPosition?) {
+        if let position, let data = try? JSONEncoder().encode(position) {
+            defaults.set(data, forKey: Keys.topBarPosition)
+        } else {
+            defaults.removeObject(forKey: Keys.topBarPosition)
+        }
     }
 }
