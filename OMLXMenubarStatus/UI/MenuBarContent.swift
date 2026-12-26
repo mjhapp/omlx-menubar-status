@@ -7,6 +7,9 @@ struct MenuBarContent: View {
     let monitor: StatusMonitor
     /// Invoked by the Settings button; provided by the app composition root.
     let onOpenSettings: () -> Void
+    /// Reports the rendered content size so the hosting panel can resize
+    /// while staying pinned to its top edge.
+    var onContentSizeChange: (CGSize) -> Void = { _ in }
 
     /// Server selection for the picker. One server today; Phase 2 feeds it
     /// the persisted selection across the fleet.
@@ -16,15 +19,32 @@ struct MenuBarContent: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             Divider()
-            // No ScrollView here: inside a MenuBarExtra window it has no
-            // ambient height to fill and collapses to zero, hiding the
-            // metrics. The window sizes to its content instead.
+            // No ScrollView here: the hosting panel sizes to the content,
+            // and a ScrollView has no ambient height to fill, so it would
+            // collapse to zero and hide the metrics.
             content
                 .padding(DashboardTheme.spaceS)
             Divider()
             footer
         }
         .frame(width: 480)
+        .background(
+            .regularMaterial,
+            in: RoundedRectangle(cornerRadius: DashboardTheme.cornerLarge)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: DashboardTheme.cornerLarge)
+                .strokeBorder(.quaternary)
+        }
+        .background(
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { onContentSizeChange(proxy.size) }
+                    .onChange(of: proxy.size) { _, size in
+                        onContentSizeChange(size)
+                    }
+            }
+        )
     }
 
     // MARK: - Header
