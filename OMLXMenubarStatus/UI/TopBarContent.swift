@@ -60,14 +60,16 @@ struct TopBarContent: View {
     }
 
     /// One "Label: value" pair; "—" keeps the column stable offline.
+    /// The label stays quiet and subordinate while the value reads bold.
     private func metric(_ label: String, value: String?) -> some View {
         HStack(spacing: 4) {
             Text("\(label):")
+                .font(.caption)
                 .foregroundStyle(.secondary)
             Text(value ?? "—")
+                .font(.callout.weight(.semibold))
                 .foregroundStyle(.primary)
         }
-        .font(.caption)
         .monospacedDigit()
         .fixedSize()
         .accessibilityElement(children: .combine)
@@ -86,9 +88,22 @@ struct TopBarContent: View {
     }
 }
 
-/// Compact server chip for the top bar: status dot, name, and live rate.
+/// Compact server chip for the top bar: status dot, name, and rate.
+/// Reachable servers always show a rate — `0.0` while idle — with the
+/// text reserving the width of `999.9` so the pill never resizes as
+/// rates climb from idle to busy.
 private struct ServerPill: View {
+    /// Widest rate the reserved width must cover; bursts past it grow
+    /// the pill by the digit width rather than reserving more.
+    private static let placeholderRate = "999.9"
+
     let entry: ServerFleetEntry
+
+    private var rateText: String? {
+        entry.isReachable
+            ? StatusFormat.tokensPerSecond(entry.liveGenerationRate ?? 0)
+            : nil
+    }
 
     var body: some View {
         HStack(spacing: 5) {
@@ -99,10 +114,16 @@ private struct ServerPill: View {
             Text(entry.displayName)
                 .lineLimit(1)
                 .truncationMode(.middle)
-            if let rate = entry.liveGenerationRate {
-                Text(StatusFormat.tokensPerSecond(rate))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+            if let rateText {
+                // The hidden placeholder reserves the width of the
+                // widest expected rate; the live value right-aligns
+                // inside it.
+                ZStack(alignment: .trailing) {
+                    Text(Self.placeholderRate).hidden()
+                    Text(rateText)
+                }
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
             }
         }
         .font(.caption.weight(.medium))
@@ -118,8 +139,8 @@ private struct ServerPill: View {
     private var accessibilitySummary: String {
         var parts = [entry.displayName]
         parts.append(entry.isReachable ? "reachable" : "unreachable")
-        if let rate = entry.liveGenerationRate {
-            parts.append("\(StatusFormat.tokensPerSecond(rate)) tokens per second")
+        if let rateText {
+            parts.append("\(rateText) tokens per second")
         }
         return parts.joined(separator: ", ")
     }
