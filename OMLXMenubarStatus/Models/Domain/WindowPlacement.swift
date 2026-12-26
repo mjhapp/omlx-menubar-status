@@ -24,8 +24,8 @@ enum WindowPlacement: String, CaseIterable, Sendable, Identifiable, Codable {
     /// SF Symbol shown in the placement picker.
     var symbolName: String {
         switch self {
-        case .menuBar: "menubar.rectangle"
-        case .floating: "macwindow"
+        case .menuBar: "square.and.arrow.down"
+        case .floating: "square.on.square"
         case .top: "rectangle.topthird.inset.filled"
         case .side: "rectangle.trailinghalf.inset.filled"
         }
