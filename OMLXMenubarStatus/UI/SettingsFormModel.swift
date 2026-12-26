@@ -23,6 +23,7 @@ final class SettingsFormModel {
     var endpointInput: String
     var apiKeyInput: String = ""
     var pollingIntervalInput: TimeInterval
+    var menuBarMetricInput: MenuBarMetric
     private(set) var hasStoredAPIKey: Bool
     private(set) var launchAtLoginEnabled: Bool
     private(set) var outcome: Outcome = .idle
@@ -44,6 +45,7 @@ final class SettingsFormModel {
         self.loginItems = loginItems
         endpointInput = configurationStore.endpointURL?.absoluteString ?? ""
         pollingIntervalInput = configurationStore.pollingInterval
+        menuBarMetricInput = configurationStore.menuBarMetric
         hasStoredAPIKey = ((try? apiKeyStore.currentKey())?.isEmpty == false)
         launchAtLoginEnabled = loginItems.isEnabled
     }
@@ -61,6 +63,7 @@ final class SettingsFormModel {
             configurationStore.setEndpointURL(nil)
         }
         configurationStore.setPollingInterval(pollingIntervalInput)
+        configurationStore.setMenuBarMetric(menuBarMetricInput)
 
         let apiKey = apiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines)
         if !apiKey.isEmpty {

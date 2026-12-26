@@ -116,4 +116,20 @@ struct SettingsFormModelTests {
         #expect(try keys.currentKey() == nil)
         #expect(reloader.restartCount == 1)
     }
+
+    @Test("The menubar metric loads from the store and persists on save")
+    func menuBarMetricRoundTrip() throws {
+        let store = MockConfigurationStore()
+        store.setMenuBarMetric(.cachePercent)
+        let (model, savedStore, _, _) = makeModel(config: store)
+
+        #expect(model.menuBarMetricInput == .cachePercent)
+
+        model.menuBarMetricInput = .liveTokenRate
+        model.endpointInput = "http://192.168.1.20:8000"
+        model.save()
+
+        #expect(model.outcome == .saved)
+        #expect(savedStore.menuBarMetric == .liveTokenRate)
+    }
 }

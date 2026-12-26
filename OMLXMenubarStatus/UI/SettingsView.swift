@@ -32,6 +32,24 @@ struct SettingsView: View {
                 ))
             }
 
+            Section("Menu Bar") {
+                Picker(
+                    "Icon metric",
+                    selection: $model.menuBarMetricInput
+                ) {
+                    ForEach(MenuBarMetric.allCases) { metric in
+                        Text(metric.displayName).tag(metric)
+                    }
+                }
+                .accessibilityLabel("Menubar icon metric")
+                Text(
+                    "Shown next to the lightning bolt. The bolt keeps its "
+                        + "connection and activity behavior."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+
             Section {
                 outcomeView
                 HStack {
