@@ -46,9 +46,11 @@ final class StatusItemController: NSObject {
     /// Bars whose row strip is under the pointer; those windows don't
     /// move by background, so a press there starts a row drag.
     private var barRowStripsHovered: Set<WindowPlacement> = []
-    /// The dashed outline tracing a bar's bounds while a row drag is in
-    /// flight — a plain layer update per step, no SwiftUI work.
-    private var barDragOutlines: [WindowPlacement: CAShapeLayer] = [:]
+    /// The dashed size preview shown while a row drag is in flight.
+    private let resizeOutline = BarResizeOutline()
+    /// Each bar's most recent measurements, so a drag can compute the
+    /// exact frame every candidate row count produces without measuring.
+    private var barLastItems: [WindowPlacement: BarItems] = [:]
     private var barMoveTasks: [WindowPlacement: Task<Void, Never>] = [:]
     private var monitors: [Any] = []
     private var topAnchorY: CGFloat = 0
@@ -469,19 +471,51 @@ final class StatusItemController: NSObject {
         )
     }
 
+    /// What a bar shows for a row count: its long-dimension length and
+    /// the server IDs on each row.
+    private struct BarLayout {
+        var length: CGFloat
+        var pillRowIDs: [[String]]
+        var rowCount: Int { max(pillRowIDs.count, 1) }
+    }
+
+    /// The layout a row count produces: the length fits the longest row
+    /// of the balanced split, clamped to the screen, and the rows are
+    /// grouped at that length (so past the screen, only the last row
+    /// overflows). Pure arithmetic over measured widths.
+    private func barLayout(
+        _ placement: WindowPlacement,
+        items: BarItems,
+        rowCount: Int
+    ) -> BarLayout {
+        let length = BarGeometry.clampedLength(
+            barContentMinLength(items: items, rowCount: rowCount),
+            minimum: TopBarContent.rowPitch,
+            maximum: barMaxScreenLength(placement)
+        )
+        return BarLayout(
+            length: length,
+            pillRowIDs: barPillRowIDs(
+                items: items,
+                rowLength: length - 2 * DashboardTheme.spaceS,
+                rowCount: rowCount
+            )
+        )
+    }
+
     /// The server IDs shown in bars, grouped per row by the balanced
     /// layout, with the header leading the first row. Always at least
     /// one row (the header's).
     private func barPillRowIDs(
-        placement: WindowPlacement,
         items: BarItems,
-        rowLength: CGFloat
+        rowLength: CGFloat,
+        rowCount: Int
     ) -> [[String]] {
         let assignment = BarRowLayout.rows(
             itemWidths: items.widths,
             spacing: DashboardTheme.spaceS,
             rowLength: rowLength,
-            rowCount: storedRowCount(placement)
+            rowCount: rowCount
         )
         // Item 0 is the header; each group's remaining indices select
         // pills.
@@ -516,14 +550,14 @@ final class StatusItemController: NSObject {
     /// the widest row does not depend on the row length, so this is the
     /// shortest window in which every row fits.
     private func barContentMinLength(
-        _ placement: WindowPlacement,
-        items: BarItems
+        items: BarItems,
+        rowCount: Int
     ) -> CGFloat {
         let assignment = BarRowLayout.rows(
             itemWidths: items.widths,
             spacing: DashboardTheme.spaceS,
             rowLength: .greatestFiniteMagnitude,
-            rowCount: storedRowCount(placement)
+            rowCount: rowCount
         )
         let widestRow = assignment
             .map { row in
@@ -595,12 +629,15 @@ final class StatusItemController: NSObject {
     private func refreshBarSize(_ placement: WindowPlacement) {
         guard bars[placement] != nil else { return }
         let items = measureBarItems()
-        let length = BarGeometry.clampedLength(
-            barContentMinLength(placement, items: items),
-            minimum: TopBarContent.rowPitch,
-            maximum: barMaxScreenLength(placement)
+        barLastItems[placement] = items
+        applyBarLayout(
+            barLayout(
+                placement,
+                items: items,
+                rowCount: storedRowCount(placement)
+            ),
+            to: placement
         )
-        applyBarLength(length, items: items, to: placement)
     }
 
     /// While the pointer is over the row strip, a press there must start
@@ -623,30 +660,32 @@ final class StatusItemController: NSObject {
         }
     }
 
-    /// Applies one bottom-edge drag event. The pointer is tracked in
-    /// screen coordinates: the strip rides the edge it resizes, so the
-    /// gesture's local translation would shrink as the window grows.
-    /// Moving away from the bar's anchored edge (down for the top bar,
-    /// left for the side bar) adds rows in row-pitch steps. Only the
-    /// window frame and its outline change live, and only on a step
-    /// change; measuring, persisting, and the reflow wait for release.
+    /// Applies one bottom-edge drag event. The bar itself stays put for
+    /// the whole drag; a dashed outline follows the pointer instead,
+    /// snapping to the exact frame each row count would produce —
+    /// including the length shrinking as rows are added. Moving away
+    /// from the bar's anchored edge (down for the top bar, left for the
+    /// side bar) adds rows in row-pitch steps. Everything here is
+    /// arithmetic over the last measurements; the bar re-fits on release.
     private func applyBarRows(
         _ placement: WindowPlacement,
         translation: CGFloat
     ) {
-        guard bars[placement] != nil else { return }
+        guard let panel = bars[placement] else { return }
         let mouse = NSEvent.mouseLocation
         // Content-down is screen-down for the top bar and — rotated a
         // quarter turn clockwise — screen-left for the side bar; both
         // decrease the screen coordinate.
         let position = placement == .top ? mouse.y : mouse.x
         if barRowDragStarts[placement] == nil {
-            // Nothing has resized yet, so the first event's local
-            // translation recovers the exact press point.
+            // The first event's local translation recovers the exact
+            // press point.
             barRowDragStarts[placement] = position + translation
             barRowDragBases[placement] = barRowCaches[placement]?.count
                 ?? storedRowCount(placement)
         }
+        let items = barLastItems[placement] ?? measureBarItems()
+        barLastItems[placement] = items
         let start = barRowDragStarts[placement] ?? position
         let base = barRowDragBases[placement] ?? storedRowCount(placement)
         let steps = Int(
@@ -654,104 +693,30 @@ final class StatusItemController: NSObject {
         )
         // More rows than items (header + pills) would only add empty
         // rows, so the drag stops there.
-        let itemCount = coordinator.fleetEntries.filter(\.showsInBars).count + 1
         let rows = min(
             max(base + steps, 1),
             barMaxRowCount(placement),
-            itemCount
+            items.widths.count
         )
         guard rows != barRowDragTargets[placement] else { return }
         barRowDragTargets[placement] = rows
-        applyBarRowPreview(rows, to: placement)
-    }
-
-    /// Live row-drag feedback: the window's short dimension tracks the
-    /// previewed row count, anchored like a committed resize. The
-    /// content keeps its current grouping until the drag ends — the
-    /// extra space simply shows the bar's surface.
-    private func applyBarRowPreview(
-        _ rows: Int,
-        to placement: WindowPlacement
-    ) {
-        guard let panel = bars[placement] else { return }
-        let shortAxis = CGFloat(rows) * TopBarContent.rowPitch
-        var frame = panel.frame
-        if placement == .top {
-            frame.origin.y = PanelGeometry.fixedTopOriginY(
-                currentOriginY: frame.origin.y,
-                currentHeight: frame.height,
-                newHeight: shortAxis
+        resizeOutline.show(
+            frame: barFrame(
+                placement,
+                panel: panel,
+                layout: barLayout(placement, items: items, rowCount: rows)
             )
-            frame.size.height = shortAxis
-        } else {
-            frame.origin.x = BarGeometry.fixedEdgeOriginX(
-                currentOriginX: frame.origin.x,
-                currentWidth: frame.width,
-                newWidth: shortAxis,
-                keepsRightEdge: true
-            )
-            frame.size.width = shortAxis
-        }
-        if let screen = barScreen(placement) {
-            frame.origin = BarGeometry.clampedOrigin(
-                frame.origin,
-                size: frame.size,
-                visible: screen.visibleFrame
-            )
-        }
-        panel.setFrame(frame, display: true)
-        showBarDragOutline(placement)
-    }
-
-    /// Traces the bar's current bounds with a dashed outline just inside
-    /// the window's rounded edge, so the size the drag is snapping to
-    /// reads at a glance. Pure layer work — cheap enough per drag event.
-    private func showBarDragOutline(_ placement: WindowPlacement) {
-        guard let panel = bars[placement],
-              let surface = panel.contentView,
-              let surfaceLayer = surface.layer
-        else { return }
-        let outline: CAShapeLayer
-        if let existing = barDragOutlines[placement] {
-            outline = existing
-        } else {
-            outline = CAShapeLayer()
-            outline.strokeColor = NSColor.tertiaryLabelColor.cgColor
-            outline.fillColor = nil
-            outline.lineWidth = 1.5
-            outline.lineDashPattern = [5, 4]
-            barDragOutlines[placement] = outline
-            surfaceLayer.addSublayer(outline)
-        }
-        // Snap, don't tween: implicit layer animations would lag the
-        // outline behind the window on every step.
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        let bounds = surface.bounds.insetBy(dx: 2, dy: 2)
-        outline.frame = surface.bounds
-        outline.path = CGPath(
-            roundedRect: bounds,
-            cornerWidth: TopBarWindow.cornerRadius - 2,
-            cornerHeight: TopBarWindow.cornerRadius - 2,
-            transform: nil
         )
-        CATransaction.commit()
     }
 
-    /// Removes the drag outline, if one is showing.
-    private func hideBarDragOutline(_ placement: WindowPlacement) {
-        barDragOutlines[placement]?.removeFromSuperlayer()
-        barDragOutlines[placement] = nil
-    }
-
-    /// Ends a row drag: persists the previewed count and re-fits the
-    /// bar's content once, in a single reflow.
+    /// Ends a row drag: hides the outline, persists the chosen row count,
+    /// and re-fits the bar once, in a single reflow.
     private func commitBarRows(_ placement: WindowPlacement) {
         let target = barRowDragTargets[placement]
         barRowDragStarts[placement] = nil
         barRowDragBases[placement] = nil
         barRowDragTargets[placement] = nil
-        hideBarDragOutline(placement)
+        resizeOutline.hide()
         if !barRowStripsHovered.contains(placement) {
             bars[placement]?.isMovableByWindowBackground = true
         }
@@ -762,51 +727,40 @@ final class StatusItemController: NSObject {
         refreshBarSize(placement)
     }
 
-    /// Resizes a bar window to `newLength` along its long dimension and
-    /// `rowCount × rowPitch` across its short one, anchored at the edge
-    /// opposite the row strip: the top bar keeps its top edge (rows
-    /// extend downward) and the side bar keeps its right edge (rows
-    /// extend leftward, toward the strip). The result is clamped to the
-    /// screen. Rebuilds the content only when the length moved or the
-    /// pills regrouped — live values update through observation.
-    private func applyBarLength(
-        _ newLength: CGFloat,
-        items: BarItems,
-        to placement: WindowPlacement
-    ) {
-        guard let panel = bars[placement] else { return }
-        let pillRowIDs = barPillRowIDs(
-            placement: placement,
-            items: items,
-            rowLength: newLength - 2 * DashboardTheme.spaceS
-        )
-        let rowCount = max(pillRowIDs.count, 1)
-        let shortAxis = CGFloat(rowCount) * TopBarContent.rowPitch
+    /// The window frame a layout produces: `length` along the long
+    /// dimension and `rowCount × rowPitch` across the short one,
+    /// anchored at the edge opposite the row strip — the top bar keeps
+    /// its top edge (rows extend downward) and the side bar keeps its
+    /// right edge (rows extend leftward, toward the strip). The side bar
+    /// also keeps its top edge as its length changes. Clamped to the
+    /// screen.
+    private func barFrame(
+        _ placement: WindowPlacement,
+        panel: NSPanel,
+        layout: BarLayout
+    ) -> NSRect {
+        let shortAxis = CGFloat(layout.rowCount) * TopBarContent.rowPitch
         var frame = panel.frame
         if placement == .top {
-            // The top edge stays put while the height changes, so added
-            // rows extend the bar downward, not up into the menu bar.
             frame.origin.y = PanelGeometry.fixedTopOriginY(
                 currentOriginY: frame.origin.y,
                 currentHeight: frame.height,
                 newHeight: shortAxis
             )
-            frame.size = NSSize(width: newLength, height: shortAxis)
+            frame.size = NSSize(width: layout.length, height: shortAxis)
         } else {
             frame.origin.y = PanelGeometry.fixedTopOriginY(
                 currentOriginY: frame.origin.y,
                 currentHeight: frame.height,
-                newHeight: newLength
+                newHeight: layout.length
             )
-            // The row strip is on the rotated content's left edge, so
-            // the right edge is the anchor.
             frame.origin.x = BarGeometry.fixedEdgeOriginX(
                 currentOriginX: frame.origin.x,
                 currentWidth: frame.width,
                 newWidth: shortAxis,
                 keepsRightEdge: true
             )
-            frame.size = NSSize(width: shortAxis, height: newLength)
+            frame.size = NSSize(width: shortAxis, height: layout.length)
         }
         if let screen = barScreen(placement) {
             frame.origin = BarGeometry.clampedOrigin(
@@ -815,20 +769,32 @@ final class StatusItemController: NSObject {
                 visible: screen.visibleFrame
             )
         }
-        panel.setFrame(frame, display: true)
+        return frame
+    }
 
-        guard barContentLengths[placement] != newLength
-            || barRowCaches[placement] != pillRowIDs
-        else { return }
-        barContentLengths[placement] = newLength
-        barRowCaches[placement] = pillRowIDs
-        barHostings[placement]?.rootView = AnyView(
-            barContent(
-                placement: placement,
-                length: newLength,
-                pillRowIDs: pillRowIDs
+    /// Applies a layout to a bar: rebuilds the content first (only when
+    /// the length or the grouping changed — live values update through
+    /// observation), then sets the window frame.
+    private func applyBarLayout(
+        _ layout: BarLayout,
+        to placement: WindowPlacement
+    ) {
+        guard let panel = bars[placement] else { return }
+        let frame = barFrame(placement, panel: panel, layout: layout)
+        if barContentLengths[placement] != layout.length
+            || barRowCaches[placement] != layout.pillRowIDs
+        {
+            barContentLengths[placement] = layout.length
+            barRowCaches[placement] = layout.pillRowIDs
+            barHostings[placement]?.rootView = AnyView(
+                barContent(
+                    placement: placement,
+                    length: layout.length,
+                    pillRowIDs: layout.pillRowIDs
+                )
             )
-        )
+        }
+        panel.setFrame(frame, display: true)
     }
 
     /// Re-fits whichever bar is on screen when the fleet changes — but
@@ -851,6 +817,9 @@ final class StatusItemController: NSObject {
     ) {
         guard let surface = panel.contentView else { return }
         let hosting = NSHostingView(rootView: AnyView(EmptyView()))
+        // The controller owns the bar's frame; the content must not
+        // impose its own size constraints on the window.
+        hosting.sizingOptions = []
         hosting.translatesAutoresizingMaskIntoConstraints = false
         surface.addSubview(hosting)
         NSLayoutConstraint.activate([
