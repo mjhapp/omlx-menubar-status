@@ -52,6 +52,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.marshallhapp.OMLXMenubarStatus
+        # Icon Composer file at OMLXMenubarStatus/AppIcon.icon.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "-"
         DEVELOPMENT_TEAM: JFBA4M48XU
