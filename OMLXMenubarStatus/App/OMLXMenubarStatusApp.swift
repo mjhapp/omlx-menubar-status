@@ -29,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // TEMP DEBUG (remove with DebugFleetConfigurationStore.swift):
-        // debug builds see six extra offline servers for bar-layout
+        // debug builds see eleven extra offline servers for bar-layout
         // testing; release builds see exactly what is configured.
         #if DEBUG
         let configuration = DebugFleetConfigurationStore(

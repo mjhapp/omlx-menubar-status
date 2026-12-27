@@ -3,8 +3,8 @@ import Foundation
 // ════════════════════════════════════════════════════════════════════════
 // ⚠️  TEMPORARY DEBUG SUPPORT — REMOVE SOON  ⚠️
 //
-// Appends six non-functioning servers to the fleet list so the bar
-// layouts can be tested against an overflowing fleet (7 servers total).
+// Appends eleven non-functioning servers to the fleet list so the bar
+// layouts can be tested against an overflowing fleet (12 servers total).
 // The `.invalid` TLD is guaranteed by RFC 2606 never to resolve, so each
 // debug monitor stays permanently offline and never reaches a real
 // endpoint.
@@ -23,7 +23,7 @@ import Foundation
 
 #if DEBUG
 
-/// The six fake servers. Ids are stable and clearly prefixed so they
+/// The eleven fake servers. Ids are stable and clearly prefixed so they
 /// can never collide with real config ids; names vary in length to shake
 /// out pill-width and row-balancing layouts.
 enum DebugFleetServers {
@@ -43,6 +43,11 @@ enum DebugFleetServers {
         makeServer(id: "debug-fleet-4", host: "debug-delta", customName: "delta"),
         makeServer(id: "debug-fleet-5", host: "debug-echo", customName: "Debug Echo Fleet Node 05"),
         makeServer(id: "debug-fleet-6", host: "debug-foxtrot", customName: "fox"),
+        makeServer(id: "debug-fleet-7", host: "debug-golf", customName: "Golf"),
+        makeServer(id: "debug-fleet-8", host: "debug-hotel", customName: "hotel-gpu-cluster-west.local"),
+        makeServer(id: "debug-fleet-9", host: "debug-india", customName: "India Rack 9"),
+        makeServer(id: "debug-fleet-10", host: "debug-juliet", customName: "jl"),
+        makeServer(id: "debug-fleet-11", host: "debug-kilo", customName: "Debug Kilo Inference Box"),
     ].compactMap { $0 }
 
     static let ids: Set<String> = Set(servers.map(\.id))
