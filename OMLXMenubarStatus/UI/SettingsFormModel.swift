@@ -9,44 +9,6 @@ protocol MonitorReloader: AnyObject {
 
 extension StatusMonitor: MonitorReloader {}
 
-/// One editable server row in the settings form.
-///
-/// `id` is the persisted server identity — also the Keychain account for
-/// the server's API key. Editing the URL never changes the id, so the
-/// stored key follows the server.
-struct ServerDraft: Identifiable, Equatable {
-    var id: String
-    var endpointInput: String
-    var customNameInput: String
-    var apiKeyInput: String = ""
-    var hasStoredAPIKey: Bool
-    /// True when the row was added in this editing session and has never
-    /// been persisted; an untouched new row is dropped on save instead of
-    /// failing validation.
-    var isNew: Bool
-
-    /// Row label in the "Dashboard follows" picker.
-    var displayLabel: String {
-        let custom = customNameInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !custom.isEmpty { return custom }
-        let endpoint = endpointInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let host = URL(string: endpoint)?.host, !host.isEmpty { return host }
-        return "New server"
-    }
-}
-
-extension ServerDraft {
-    /// Placeholder for a row that no longer exists; the binding never
-    /// writes through it.
-    static let fallback = ServerDraft(
-        id: "",
-        endpointInput: "",
-        customNameInput: "",
-        hasStoredAPIKey: false,
-        isNew: false
-    )
-}
-
 /// Backing state for the settings window: the server list, per-server API
 /// keys, and app-wide options. The view stays dumb and binds to this model.
 @Observable
@@ -108,6 +70,16 @@ final class SettingsFormModel {
             selectedServerID = storedSelection
         } else {
             selectedServerID = serverDrafts.first?.id
+        }
+    }
+
+    /// Non-optional mirror of `selectedServerID` for the "Dashboard
+    /// follows" picker, so the view can bind a key path instead of a
+    /// closure binding. Empty maps to nil (no server selected).
+    var selectedServerTag: String {
+        get { selectedServerID ?? "" }
+        set {
+            selectedServerID = newValue.isEmpty ? nil : newValue
         }
     }
 
