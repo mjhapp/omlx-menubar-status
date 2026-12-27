@@ -29,7 +29,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let configuration = UserDefaultsConfigurationStore()
-        let keyStoreFactory = KeychainServerAPIKeyStoreFactory()
+        // Keychain labels name each server in the access-consent prompt
+        // ("OMLX API key — Lab box") instead of an empty name.
+        let keyStoreFactory = KeychainServerAPIKeyStoreFactory(
+            labelProvider: { serverID in
+                guard let server = configuration.servers.first(where: { $0.id == serverID })
+                else { return nil }
+                return omlxKeychainLabel(forServerNamed: server.displayName)
+            }
+        )
         // One-time migration: move the legacy single-server key into the
         // selected server's per-server entry before any monitor reads it.
         if let server = configuration.selectedServer {

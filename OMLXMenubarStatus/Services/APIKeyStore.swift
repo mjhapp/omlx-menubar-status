@@ -16,6 +16,18 @@ protocol ServerAPIKeyStoreFactory: Sendable {
     func keyStore(for serverID: String) -> any APIKeyStore
 }
 
+/// Human-readable Keychain label for a saved server key, e.g.
+/// "OMLX API key — Lab box". The consent dialog shows this instead of
+/// an empty name; nil falls back to an unlabeled item.
+typealias KeychainLabelProvider = @Sendable (String) -> String?
+
+/// Formats the per-server Keychain label; nil when the server is unknown
+/// or unnamed.
+func omlxKeychainLabel(forServerNamed name: String?) -> String? {
+    guard let name, !name.isEmpty else { return nil }
+    return "OMLX API key — \(name)"
+}
+
 /// Caches a server's key so one launch reads each Keychain entry once
 /// instead of on every poll restart, settings open, and migration check.
 /// The cache invalidates on save and delete so writes always win.
@@ -56,10 +68,15 @@ final class CachingAPIKeyStore: APIKeyStore, @unchecked Sendable {
 final class KeychainServerAPIKeyStoreFactory: ServerAPIKeyStoreFactory, @unchecked Sendable {
     private let lock = NSLock()
     private let service: String
+    private let labelProvider: KeychainLabelProvider?
     private var stores: [String: any APIKeyStore] = [:]
 
-    init(service: String = "com.marshallhapp.OMLXMenubarStatus.apiKey") {
+    init(
+        service: String = "com.marshallhapp.OMLXMenubarStatus.apiKey",
+        labelProvider: KeychainLabelProvider? = nil
+    ) {
         self.service = service
+        self.labelProvider = labelProvider
     }
 
     func keyStore(for serverID: String) -> any APIKeyStore {
@@ -68,7 +85,11 @@ final class KeychainServerAPIKeyStoreFactory: ServerAPIKeyStoreFactory, @uncheck
                 return existing
             }
             let store = CachingAPIKeyStore(
-                wrapping: KeychainAPIKeyStore(service: service, account: serverID)
+                wrapping: KeychainAPIKeyStore(
+                    service: service,
+                    account: serverID,
+                    labelProvider: labelProvider
+                )
             )
             stores[serverID] = store
             return store
@@ -100,13 +121,18 @@ enum LegacyAPIKeyMigration {
 struct KeychainAPIKeyStore: APIKeyStore {
     private let service: String
     private let account: String
+    /// Resolves the item's human-readable label at save time; nil leaves
+    /// the item unlabeled.
+    private let labelProvider: KeychainLabelProvider?
 
     init(
         service: String = "com.marshallhapp.OMLXMenubarStatus.apiKey",
-        account: String = "server"
+        account: String = "server",
+        labelProvider: KeychainLabelProvider? = nil
     ) {
         self.service = service
         self.account = account
+        self.labelProvider = labelProvider
     }
 
     func currentKey() throws -> String? {
@@ -134,7 +160,8 @@ struct KeychainAPIKeyStore: APIKeyStore {
         case errSecSuccess:
             let updateStatus = SecItemUpdate(
                 baseQuery as CFDictionary,
-                [kSecValueData as String: data] as CFDictionary
+                labelAttributes.merging([kSecValueData as String: data]) { _, new in new }
+                    as CFDictionary
             )
             guard updateStatus == errSecSuccess else {
                 throw KeychainError.unexpectedStatus(updateStatus)
@@ -142,6 +169,7 @@ struct KeychainAPIKeyStore: APIKeyStore {
         case errSecItemNotFound:
             var addQuery = baseQuery
             addQuery[kSecValueData as String] = data
+            addQuery.merge(labelAttributes) { _, new in new }
             let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
             guard addStatus == errSecSuccess else {
                 throw KeychainError.unexpectedStatus(addStatus)
@@ -164,6 +192,15 @@ struct KeychainAPIKeyStore: APIKeyStore {
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
+    }
+
+    /// Label attributes applied on add and on update, so an item saved
+    /// before labels existed gets labeled on the next save.
+    private var labelAttributes: [String: Any] {
+        guard let label = labelProvider?(account), !label.isEmpty else {
+            return [:]
+        }
+        return [kSecAttrLabel as String: label]
     }
 }
 
