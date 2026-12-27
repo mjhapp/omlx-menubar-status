@@ -48,4 +48,15 @@ enum BarGeometry {
         )
         return CGPoint(x: x, y: y)
     }
+
+    /// Clamps a bar's long-dimension length between a floor and a
+    /// ceiling. A floor above the ceiling collapses to the floor, so the
+    /// result is always a usable length.
+    static func clampedLength(
+        _ length: CGFloat,
+        minimum: CGFloat,
+        maximum: CGFloat
+    ) -> CGFloat {
+        min(max(length, minimum), max(minimum, maximum))
+    }
 }

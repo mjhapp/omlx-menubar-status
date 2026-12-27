@@ -27,6 +27,11 @@ final class StatusItemController: NSObject {
     private var dashboard: NSWindow?
     /// Standalone bar windows keyed by placement (`.top`, `.side`).
     private var bars: [WindowPlacement: NSPanel] = [:]
+    /// Hosting views for the bar windows; the side bar's root view is
+    /// rebuilt whenever its rotated content's length changes.
+    private var barHostings: [WindowPlacement: NSHostingView<AnyView>] = [:]
+    /// Length the side bar's rotated content is currently framed at.
+    private var sideBarContentLength: CGFloat = TopBarWindow.size.width
     private var barMoveTasks: [WindowPlacement: Task<Void, Never>] = [:]
     private var monitors: [Any] = []
     private var topAnchorY: CGFloat = 0
@@ -354,19 +359,42 @@ final class StatusItemController: NSObject {
 
     /// The side bar's content: the exact same view, rotated clockwise a
     /// quarter turn as a raster — pixel-for-pixel, text included — laid
-    /// out inside the swapped-dimensions window.
-    private func sideBarContent() -> some View {
+    /// out inside the swapped-dimensions window. `length` is the bar's
+    /// current long-dimension length in points; the unrotated content is
+    /// framed to it so the rotation fills the window exactly.
+    private func sideBarContent(length: CGFloat) -> some View {
         topBarContent()
             .frame(
-                width: TopBarWindow.size.width,
+                width: length,
                 height: TopBarWindow.size.height
             )
             .fixedSize()
             .rotationEffect(.degrees(90))
             .frame(
-                width: SideBarWindow.size.width,
-                height: SideBarWindow.size.height
+                width: TopBarWindow.size.height,
+                height: length
             )
+    }
+
+    /// The bar content's intrinsic long-dimension length: an unattached
+    /// hosting view reports the fit-to-content width of the unrotated
+    /// top bar, which is what both placements size themselves to.
+    private func measureBarContentLength() -> CGFloat {
+        let hosting = NSHostingView(rootView: topBarContent())
+        return ceil(hosting.fittingSize.width)
+    }
+
+    /// The screen a bar lives on bounds its long dimension: the visible
+    /// frame's width for the top bar, its height for the side bar.
+    private func barMaxScreenLength(_ placement: WindowPlacement) -> CGFloat {
+        let panel = bars[placement]
+        let screen = panel.flatMap { panel in
+            NSScreen.screens.first { $0.frame.contains(panel.frame.origin) }
+        } ?? NSScreen.main
+        guard let screen else { return .greatestFiniteMagnitude }
+        return placement == .top
+            ? screen.visibleFrame.width
+            : screen.visibleFrame.height
     }
 
     /// Shows the always-visible bar for a placement at its saved
@@ -374,30 +402,107 @@ final class StatusItemController: NSObject {
     /// it. Windows are created once and reused, so toggling placements
     /// back is instant.
     private func showBar(_ placement: WindowPlacement) {
+        let installedNow: Bool
         switch placement {
         case .top:
-            if bars[placement] == nil {
+            installedNow = bars[placement] == nil
+            if installedNow {
                 installBar(placement, panel: TopBarWindow.make(), content: topBarContent())
             }
         case .side:
-            if bars[placement] == nil {
-                installBar(placement, panel: SideBarWindow.make(), content: sideBarContent())
+            installedNow = bars[placement] == nil
+            if installedNow {
+                installBar(
+                    placement,
+                    panel: SideBarWindow.make(),
+                    content: sideBarContent(length: sideBarContentLength)
+                )
             }
         case .menuBar, .floating:
             return
         }
         guard let panel = bars[placement] else { return }
+        refreshBarSize(placement, initialFit: installedNow)
         positionBar(panel, placement)
         panel.orderFrontRegardless()
     }
 
-    private func installBar<V: View>(
+    /// Sizes a bar window along its long dimension. On first install the
+    /// window hugs its content exactly; afterwards it only grows, so a
+    /// manually widened bar survives fleet changes. The short axis stays
+    /// locked, and the min/max sizes keep the user's own edge-dragging
+    /// from ever clipping the content or overshooting the screen. The
+    /// top bar grows rightward from its left edge; the side bar grows
+    /// downward from its top edge.
+    private func refreshBarSize(
+        _ placement: WindowPlacement,
+        initialFit: Bool
+    ) {
+        guard let panel = bars[placement] else { return }
+        let isTop = placement == .top
+        let shortAxis = TopBarWindow.size.height
+        let maxScreenLength = barMaxScreenLength(placement)
+        // The content's length is the floor: manual resizing may widen
+        // the bar but never shrink it below what the content needs.
+        let minLength = BarGeometry.clampedLength(
+            measureBarContentLength(),
+            minimum: shortAxis,
+            maximum: maxScreenLength
+        )
+        let currentLength = isTop ? panel.frame.width : panel.frame.height
+        let target = initialFit
+            ? minLength
+            : max(currentLength, minLength)
+        let newLength = BarGeometry.clampedLength(
+            target,
+            minimum: minLength,
+            maximum: maxScreenLength
+        )
+
+        var frame = panel.frame
+        if isTop {
+            frame.size = NSSize(width: newLength, height: shortAxis)
+        } else {
+            frame.origin.y = PanelGeometry.fixedTopOriginY(
+                currentOriginY: panel.frame.origin.y,
+                currentHeight: panel.frame.height,
+                newHeight: newLength
+            )
+            frame.size = NSSize(width: shortAxis, height: newLength)
+            // The rotated content is framed at the window's length;
+            // re-frame its root view when that length moves.
+            if newLength != sideBarContentLength,
+               let hosting = barHostings[placement] {
+                sideBarContentLength = newLength
+                hosting.rootView = AnyView(sideBarContent(length: newLength))
+            }
+        }
+        panel.setFrame(frame, display: true)
+        panel.minSize = isTop
+            ? NSSize(width: minLength, height: shortAxis)
+            : NSSize(width: shortAxis, height: minLength)
+        panel.maxSize = isTop
+            ? NSSize(width: maxScreenLength, height: shortAxis)
+            : NSSize(width: shortAxis, height: maxScreenLength)
+    }
+
+    /// Re-fits whichever bar is on screen when the fleet changes.
+    private func refreshVisibleBar() {
+        switch placementState.placement {
+        case .top, .side:
+            refreshBarSize(placementState.placement, initialFit: false)
+        case .menuBar, .floating:
+            break
+        }
+    }
+
+    private func installBar(
         _ placement: WindowPlacement,
         panel: NSPanel,
-        content: V
+        content: some View
     ) {
         guard let surface = panel.contentView else { return }
-        let hosting = NSHostingView(rootView: content)
+        let hosting = NSHostingView(rootView: AnyView(content))
         hosting.translatesAutoresizingMaskIntoConstraints = false
         surface.addSubview(hosting)
         NSLayoutConstraint.activate([
@@ -406,6 +511,7 @@ final class StatusItemController: NSObject {
             hosting.topAnchor.constraint(equalTo: surface.topAnchor),
             hosting.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
         ])
+        barHostings[placement] = hosting
         bars[placement] = panel
         observeBarMoves(panel, placement)
     }
@@ -529,17 +635,21 @@ final class StatusItemController: NSObject {
     /// Re-arms the observation loop each time state changes so the status
     /// icon follows connection phase and live activity. Reading through
     /// `coordinator.selectedMonitor` also tracks selection and fleet
-    /// changes, so switching servers re-points the icon.
+    /// changes, so switching servers re-points the icon. The whole fleet
+    /// is tracked too: adding or removing a server changes the bar
+    /// content's length, which re-fits the bar window.
     private func startObserving() {
         let current = coordinator.selectedMonitor
         withObservationTracking({
             _ = coordinator.selectedEntry
+            _ = coordinator.fleetEntries
             _ = current.connectionPhase
             _ = current.snapshot
         }, onChange: { [weak self] in
             Task { @MainActor in
                 self?.updateIcon()
                 self?.startObserving()
+                self?.refreshVisibleBar()
             }
         })
     }

@@ -65,4 +65,28 @@ struct BarGeometryTests {
         )
         #expect(clamped.x == visible.minX)
     }
+
+    @Test("A length inside the bounds is untouched")
+    func lengthInsideBoundsUnchanged() {
+        let length = BarGeometry.clampedLength(900, minimum: 400, maximum: 1_400)
+        #expect(length == 900)
+    }
+
+    @Test("A too-short length lifts to the floor")
+    func shortLengthLiftsToFloor() {
+        let length = BarGeometry.clampedLength(120, minimum: 400, maximum: 1_400)
+        #expect(length == 400)
+    }
+
+    @Test("An overlong length caps at the ceiling")
+    func longLengthCapsAtCeiling() {
+        let length = BarGeometry.clampedLength(5_000, minimum: 400, maximum: 1_400)
+        #expect(length == 1_400)
+    }
+
+    @Test("A floor above the ceiling collapses to the floor")
+    func invertedBoundsCollapseToFloor() {
+        let length = BarGeometry.clampedLength(900, minimum: 1_500, maximum: 400)
+        #expect(length == 1_500)
+    }
 }
