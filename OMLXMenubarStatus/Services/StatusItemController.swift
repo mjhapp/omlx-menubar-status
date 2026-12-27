@@ -34,16 +34,10 @@ final class StatusItemController: NSObject {
     private var barRowCaches: [WindowPlacement: [[ServerFleetEntry]]] = [:]
     /// The window length each bar's content is currently framed at.
     private var barContentLengths: [WindowPlacement: CGFloat] = [:]
-    /// Cumulative translation of each in-flight long-axis resize drag,
-    /// so successive drag events convert to incremental deltas.
-    private var barResizeTranslations: [WindowPlacement: CGFloat] = [:]
     /// Cumulative translation of each in-flight bottom-edge row drag,
     /// and the stored row count it began from.
     private var barRowTranslations: [WindowPlacement: CGFloat] = [:]
     private var barRowDragBases: [WindowPlacement: Int] = [:]
-    /// Each bar's minimum length (what its content needs), refreshed
-    /// whenever the fleet changes so drag clamping never re-measures.
-    private var barMinLengths: [WindowPlacement: CGFloat] = [:]
     private var barMoveTasks: [WindowPlacement: Task<Void, Never>] = [:]
     private var monitors: [Any] = []
     private var topAnchorY: CGFloat = 0
@@ -390,15 +384,6 @@ final class StatusItemController: NSObject {
                 self?.setPlacement(newPlacement)
             },
             pillRows: pillRows,
-            onResizeChanged: { [weak self] translation in
-                self?.applyBarResize(placement, translation: translation)
-            },
-            onResizeEnded: { [weak self] in
-                self?.barResizeTranslations[placement] = nil
-            },
-            // The side bar's content is rotated a quarter turn, so its
-            // long axis runs vertically on screen.
-            resizeCursor: placement == .top ? .resizeLeftRight : .resizeUpDown,
             onRowsChanged: { [weak self] translation in
                 self?.applyBarRows(placement, translation: translation)
             },
@@ -428,14 +413,14 @@ final class StatusItemController: NSObject {
                 content.frame(maxWidth: .infinity, alignment: .leading)
             )
         }
-        let height = CGFloat(max(pillRows.count, 1)) * TopBarWindow.size.height
+        let height = CGFloat(max(pillRows.count, 1)) * TopBarContent.rowPitch
         return AnyView(
             content
                 .frame(width: length, height: height)
                 .fixedSize()
                 .rotationEffect(.degrees(90))
                 .frame(
-                    width: TopBarWindow.size.height,
+                    width: height,
                     height: length
                 )
         )
@@ -487,7 +472,7 @@ final class StatusItemController: NSObject {
     /// shortest window in which every row fits.
     private func barContentMinLength(_ placement: WindowPlacement) -> CGFloat {
         let entries = coordinator.fleetEntries.filter(\.showsInBars)
-        guard !entries.isEmpty else { return TopBarWindow.size.height }
+        guard !entries.isEmpty else { return TopBarContent.rowPitch }
         let itemWidths = [measureHeaderWidth()] + entries.map(measurePillWidth)
         let assignment = BarRowLayout.rows(
             itemWidths: itemWidths,
@@ -502,7 +487,7 @@ final class StatusItemController: NSObject {
                     spacing: DashboardTheme.spaceS
                 )
             }
-            .max() ?? TopBarWindow.size.height
+            .max() ?? TopBarContent.rowPitch
         return ceil(widestRow) + 2 * DashboardTheme.spaceS
     }
 
@@ -524,14 +509,14 @@ final class StatusItemController: NSObject {
             : screen.visibleFrame.height
     }
 
-    /// The most 36pt rows the screen can hold along the axis rows grow
-    /// in: vertically for the top bar, along its length for the side bar.
+    /// The most rows the screen can hold along the axis rows grow in:
+    /// vertically for the top bar, along its length for the side bar.
     private func barMaxRowCount(_ placement: WindowPlacement) -> Int {
         guard let screen = barScreen(placement) else { return 1 }
         let limit = placement == .top
             ? screen.visibleFrame.height
             : screen.visibleFrame.width
-        return max(1, Int(limit / TopBarWindow.size.height))
+        return max(1, Int(limit / TopBarContent.rowPitch))
     }
 
     /// Shows the always-visible bar for a placement at its saved
@@ -539,104 +524,53 @@ final class StatusItemController: NSObject {
     /// it. Windows are created once and reused, so toggling placements
     /// back is instant.
     private func showBar(_ placement: WindowPlacement) {
-        let installedNow: Bool
         switch placement {
         case .top:
-            installedNow = bars[placement] == nil
-            if installedNow {
+            if bars[placement] == nil {
                 installBar(placement, panel: TopBarWindow.make())
             }
         case .side:
-            installedNow = bars[placement] == nil
-            if installedNow {
+            if bars[placement] == nil {
                 installBar(placement, panel: SideBarWindow.make())
             }
         case .menuBar, .floating:
             return
         }
         guard let panel = bars[placement] else { return }
-        refreshBarSize(placement, initialFit: installedNow)
+        refreshBarSize(placement)
         positionBar(panel, placement)
         panel.orderFrontRegardless()
     }
 
-    /// Sizes a bar window along its long dimension. On first install the
-    /// window hugs its content exactly; afterwards it only grows, so a
-    /// manually widened bar survives fleet changes. The result is always
-    /// clamped between the content's length and the screen. The top bar
-    /// grows rightward from its left edge; the side bar grows downward
-    /// from its top edge.
-    private func refreshBarSize(
-        _ placement: WindowPlacement,
-        initialFit: Bool
-    ) {
-        guard let panel = bars[placement] else { return }
-        let maxScreenLength = barMaxScreenLength(placement)
-        // The content's length is the floor: manual resizing may widen
-        // the bar but never shrink it below what the content needs.
-        let minLength = BarGeometry.clampedLength(
+    /// Sizes a bar window to hug its content exactly, in both
+    /// dimensions: the long dimension fits the longest row of the
+    /// balanced split (clamped to the screen), and the short dimension
+    /// tracks the resulting row count in row-pitch steps. Every fleet
+    /// change re-fits, so the bar always collapses to its content.
+    private func refreshBarSize(_ placement: WindowPlacement) {
+        guard bars[placement] != nil else { return }
+        let length = BarGeometry.clampedLength(
             barContentMinLength(placement),
-            minimum: TopBarWindow.size.height,
-            maximum: maxScreenLength
+            minimum: TopBarContent.rowPitch,
+            maximum: barMaxScreenLength(placement)
         )
-        barMinLengths[placement] = minLength
-        let currentLength = placement == .top
-            ? panel.frame.width
-            : panel.frame.height
-        let target = initialFit
-            ? minLength
-            : max(currentLength, minLength)
-        applyBarLength(
-            BarGeometry.clampedLength(
-                target,
-                minimum: minLength,
-                maximum: maxScreenLength
-            ),
-            to: placement
-        )
-    }
-
-    /// Applies one long-axis resize drag: the content view reports the
-    /// gesture's cumulative translation, which converts to an incremental
-    /// delta against the previous event. The result clamps between the
-    /// cached content floor and the screen — never re-measuring content
-    /// on every event.
-    private func applyBarResize(
-        _ placement: WindowPlacement,
-        translation: CGFloat
-    ) {
-        guard let panel = bars[placement] else { return }
-        let last = barResizeTranslations[placement] ?? 0
-        barResizeTranslations[placement] = translation
-        let delta = translation - last
-        guard delta != 0 else { return }
-        let currentLength = placement == .top
-            ? panel.frame.width
-            : panel.frame.height
-        applyBarLength(
-            BarGeometry.clampedLength(
-                currentLength + delta,
-                minimum: barMinLengths[placement] ?? TopBarWindow.size.height,
-                maximum: barMaxScreenLength(placement)
-            ),
-            to: placement
-        )
+        applyBarLength(length, to: placement)
     }
 
     /// Applies one bottom-edge drag: the translation converts to a row
-    /// count in 36pt steps against the count the drag began with, so a
-    /// drag down (top bar) or away from the screen edge (side bar) adds
-    /// rows and the opposite removes them.
+    /// count in row-pitch steps against the count the drag began with,
+    /// so a drag down (top bar) or away from the screen edge (side bar)
+    /// adds rows and the opposite removes them.
     private func applyBarRows(
         _ placement: WindowPlacement,
         translation: CGFloat
     ) {
-        guard let panel = bars[placement] else { return }
+        guard bars[placement] != nil else { return }
         barRowTranslations[placement] = translation
         let base = barRowDragBases[placement] ?? storedRowCount(placement)
         barRowDragBases[placement] = base
         let steps = Int(
-            (translation / TopBarWindow.size.height).rounded()
+            (translation / TopBarContent.rowPitch).rounded()
         )
         let rows = min(
             max(base + steps, 1),
@@ -644,40 +578,58 @@ final class StatusItemController: NSObject {
         )
         guard rows != storedRowCount(placement) else { return }
         setStoredRowCount(rows, placement: placement)
-        applyBarLength(
-            placement == .top ? panel.frame.width : panel.frame.height,
-            to: placement
-        )
+        refreshBarSize(placement)
     }
 
-    /// Resizes a bar window to `newLength` along its long dimension,
-    /// anchored at its fixed edge, and rebuilds the content when the
-    /// length moved or the pills re-balanced into different rows. The
-    /// short dimension grows in 36pt row steps to match.
+    /// Resizes a bar window to `newLength` along its long dimension and
+    /// `rowCount × rowPitch` across its short one, anchored so the top
+    /// bar grows downward from its top edge and the side bar grows
+    /// inward from the screen edge it is flush against. The result is
+    /// clamped to the screen. Rebuilds the content when the length moved
+    /// or the pills re-balanced into different rows.
     private func applyBarLength(
         _ newLength: CGFloat,
         to placement: WindowPlacement
     ) {
         guard let panel = bars[placement] else { return }
-        let shortAxis = TopBarWindow.size.height
         let pillRows = barPillRows(
             placement: placement,
             rowLength: newLength - 2 * DashboardTheme.spaceS
         )
         let rowCount = max(pillRows.count, 1)
+        let shortAxis = CGFloat(rowCount) * TopBarContent.rowPitch
         var frame = panel.frame
         if placement == .top {
-            frame.size = NSSize(
-                width: newLength,
-                height: CGFloat(rowCount) * shortAxis
+            // The top edge stays put while the height changes, so added
+            // rows extend the bar downward, not up into the menu bar.
+            frame.origin.y = PanelGeometry.fixedTopOriginY(
+                currentOriginY: frame.origin.y,
+                currentHeight: frame.height,
+                newHeight: shortAxis
             )
+            frame.size = NSSize(width: newLength, height: shortAxis)
         } else {
             frame.origin.y = PanelGeometry.fixedTopOriginY(
-                currentOriginY: panel.frame.origin.y,
-                currentHeight: panel.frame.height,
+                currentOriginY: frame.origin.y,
+                currentHeight: frame.height,
                 newHeight: newLength
             )
+            // Width grows inward: a window flush against the right edge
+            // keeps its right edge, any other keeps its origin.
+            frame.origin.x = BarGeometry.fixedEdgeOriginX(
+                currentOriginX: frame.origin.x,
+                currentWidth: frame.width,
+                newWidth: shortAxis,
+                isFlushRight: isFlushRight(panel)
+            )
             frame.size = NSSize(width: shortAxis, height: newLength)
+        }
+        if let screen = barScreen(placement) {
+            frame.origin = BarGeometry.clampedOrigin(
+                frame.origin,
+                size: frame.size,
+                visible: screen.visibleFrame
+            )
         }
         panel.setFrame(frame, display: true)
 
@@ -695,11 +647,20 @@ final class StatusItemController: NSObject {
         )
     }
 
+    /// Whether a window sits flush against its screen's right edge (a
+    /// couple of points of slack), the side bar's default perch.
+    private func isFlushRight(_ panel: NSPanel) -> Bool {
+        let screen = NSScreen.screens.first { $0.frame.contains(panel.frame.origin) }
+            ?? NSScreen.main
+        guard let screen else { return true }
+        return panel.frame.maxX >= screen.visibleFrame.maxX - 2
+    }
+
     /// Re-fits whichever bar is on screen when the fleet changes.
     private func refreshVisibleBar() {
         switch placementState.placement {
         case .top, .side:
-            refreshBarSize(placementState.placement, initialFit: false)
+            refreshBarSize(placementState.placement)
         case .menuBar, .floating:
             break
         }

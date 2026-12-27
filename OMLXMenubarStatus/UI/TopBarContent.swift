@@ -6,13 +6,18 @@ import AppKit
 /// many rows as the user sized the bar to.
 ///
 /// No dismiss affordance — the only way out is the segmented control.
-/// Dragging the content (everywhere but the picker, which keeps exclusive
-/// claim over its own region) reports incremental translation along the
-/// bar's long axis, which the controller turns into a clamped resize;
-/// dragging the thin strip along the bottom edge adds or removes 36pt
-/// rows; the horizontal padding ring still moves the window. Every
-/// metric degrades to "—" so the bar renders identically offline.
+/// The window's length always hugs its content; the only resize
+/// interaction is dragging the thin strip along the bottom edge, which
+/// adds or removes `rowPitch`-tall rows (the controller converts the
+/// translation); the horizontal padding ring still moves the window.
+/// Every metric degrades to "—" so the bar renders identically offline.
 struct TopBarContent: View {
+    /// One bar row's share of the bar's short dimension: the pill capsule
+    /// plus a few points of breathing room. The window's height (top bar)
+    /// or width (side bar) is the row count times this pitch, and the
+    /// row-drag converts its translation in the same steps.
+    static let rowPitch: CGFloat = 28
+
     let coordinator: FleetCoordinator
     /// Observable mirror of the user's window placement.
     var placementState: PlacementState = PlacementState()
@@ -21,16 +26,6 @@ struct TopBarContent: View {
     /// computes the grouping from measured pill widths and the user's
     /// row count. Nil falls back to a single row (previews).
     var pillRows: [[ServerFleetEntry]]? = nil
-    /// Cumulative translation along the content's long axis during a
-    /// display-area drag; nil disables the resize gesture.
-    var onResizeChanged: ((CGFloat) -> Void)? = nil
-    /// Fires when a long-axis resize drag ends so the controller can
-    /// reset its per-drag state.
-    var onResizeEnded: (() -> Void)? = nil
-    /// Cursor shown while hovering the resizable region; each placement
-    /// orients it for its own screen-space drag direction (the side
-    /// bar's content is rotated a quarter turn).
-    var resizeCursor: NSCursor = .resizeLeftRight
     /// Cumulative translation of an in-flight bottom-edge drag; nil
     /// disables the row-count gesture and hides the strip.
     var onRowsChanged: ((CGFloat) -> Void)? = nil
@@ -50,25 +45,17 @@ struct TopBarContent: View {
                 barRow(rowIndex)
             }
         }
-        .contentShape(Rectangle())
-        .onContinuousHover(coordinateSpace: .local) { phase in
-            switch phase {
-            case .active: resizeCursor.set()
-            case .ended: NSCursor.arrow.set()
-            }
-        }
-        .gesture(longAxisDrag)
         .overlay(alignment: .bottom) {
             if onRowsChanged != nil {
                 rowResizeStrip
             }
         }
         .padding(.horizontal, DashboardTheme.spaceS)
-        .frame(height: CGFloat(max(rows.count, 1)) * TopBarWindow.size.height)
+        .frame(height: CGFloat(max(rows.count, 1)) * Self.rowPitch)
         .fixedSize()
     }
 
-    /// One 36pt row: the picker-and-metrics header leads the first row;
+    /// One row: the picker-and-metrics header leads the first row;
     /// every row carries its slice of the server pills.
     private func barRow(_ rowIndex: Int) -> some View {
         HStack(spacing: DashboardTheme.spaceS) {
@@ -86,13 +73,13 @@ struct TopBarContent: View {
             }
         }
         .frame(
-            height: TopBarWindow.size.height,
+            height: Self.rowPitch,
             alignment: .leading
         )
     }
 
-    /// The bottom-edge grab surface: dragging it vertically adds or
-    /// removes 36pt rows (the controller converts the translation).
+    /// The bottom-edge grab surface: dragging it adds or removes rows in
+    /// `rowPitch` steps (the controller converts the translation).
     private var rowResizeStrip: some View {
         Color.clear
             .frame(height: 8)
@@ -112,16 +99,6 @@ struct TopBarContent: View {
                         onRowsEnded?()
                     }
             )
-    }
-
-    private var longAxisDrag: some Gesture {
-        DragGesture(minimumDistance: 2)
-            .onChanged { value in
-                onResizeChanged?(value.translation.width)
-            }
-            .onEnded { _ in
-                onResizeEnded?()
-            }
     }
 }
 
@@ -226,9 +203,9 @@ struct TopBarHeader: View {
     TopBarContent(
         coordinator: PreviewFleets.busy,
         pillRows: [
-            Array(entries.prefix(1)),
-            Array(entries.dropFirst(1).prefix(1)),
-            Array(entries.suffix(1)),
+            Array(entries.prefix(2)),
+            Array(entries.dropFirst(2).prefix(2)),
+            Array(entries.suffix(2)),
         ]
     )
     .padding(6)
@@ -254,10 +231,10 @@ struct TopBarHeader: View {
 
 #Preview("Side bar — rotated clockwise") {
     TopBarContent(coordinator: PreviewFleets.busy)
-        .frame(width: 760, height: 36)
+        .frame(width: 760, height: TopBarContent.rowPitch)
         .fixedSize()
         .rotationEffect(.degrees(90))
-        .frame(width: 36, height: 760)
+        .frame(width: TopBarContent.rowPitch, height: 760)
         .background(.black.opacity(0.85))
         .preferredColorScheme(.dark)
 }

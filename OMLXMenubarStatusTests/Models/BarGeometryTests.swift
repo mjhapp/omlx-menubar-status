@@ -89,4 +89,42 @@ struct BarGeometryTests {
         let length = BarGeometry.clampedLength(900, minimum: 1_500, maximum: 400)
         #expect(length == 1_500)
     }
+
+    @Test("A flush-right window keeps its right edge while widening")
+    func flushRightKeepsRightEdge() {
+        // A side bar 36 wide at x = 1_692 (flush against the 1_728-wide
+        // screen's right edge) grows to 84 wide: the origin shifts left
+        // by the width delta so the right edge stays put.
+        let originX = BarGeometry.fixedEdgeOriginX(
+            currentOriginX: 1_692,
+            currentWidth: 36,
+            newWidth: 84,
+            isFlushRight: true
+        )
+        #expect(originX == 1_644)
+        // The new right edge lands on the old one: 1_728.
+        #expect(originX + 84 == 1_728)
+    }
+
+    @Test("A window away from the right edge keeps its origin")
+    func notFlushRightKeepsOrigin() {
+        let originX = BarGeometry.fixedEdgeOriginX(
+            currentOriginX: 800,
+            currentWidth: 36,
+            newWidth: 84,
+            isFlushRight: false
+        )
+        #expect(originX == 800)
+    }
+
+    @Test("A flush-right window narrowing keeps its right edge")
+    func flushRightShrinkingKeepsRightEdge() {
+        let originX = BarGeometry.fixedEdgeOriginX(
+            currentOriginX: 1_644,
+            currentWidth: 84,
+            newWidth: 36,
+            isFlushRight: true
+        )
+        #expect(originX == 1_692)
+    }
 }

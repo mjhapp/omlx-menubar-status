@@ -5,10 +5,11 @@ import AppKit
 /// A borderless, non-activating panel with a vibrant surface: draggable
 /// by its background, never hidden on deactivation, and with no close
 /// affordance — the segmented control in its content is the only way
-/// out. Resizing happens through the content's drag gestures (a
-/// borderless panel gets no window-server edge-drag zones), with the
-/// controller clamping the result. The side window uses the top window's
-/// nominal dimensions swapped, so its rotated content fits pixel-for-pixel.
+/// out. The windows always hug their content; the only resize
+/// interaction is the content's bottom-edge row strip, which adds or
+/// removes rows and the controller re-fits the window. The side window
+/// uses the top window's nominal dimensions swapped, so its rotated
+/// content fits pixel-for-pixel.
 enum TopBarWindow {
     /// Nominal size the panels are created at; the controller resizes
     /// them to the content's length immediately after install.
