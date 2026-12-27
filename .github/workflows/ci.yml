@@ -1,9 +1,11 @@
 name: CI
 
 on:
-  push:
-    branches: [master]
-  pull_request:
+  # Manual only. The repo's gate is the local build + test suite on the
+  # dev machine; push/PR triggers were removed so routine commits spend no
+  # CI compute. Re-add `push: branches: [master]` / `pull_request:` here to
+  # re-enable automatic runs (e.g., when external contributors appear).
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -28,4 +30,5 @@ jobs:
           xcodebuild test \
             -project OMLXMenubarStatus.xcodeproj \
             -scheme OMLXMenubarStatus \
-            -destination 'platform=macOS,arch=arm64'
+            -destination 'platform=macOS,arch=arm64' \
+            CODE_SIGN_IDENTITY=-
