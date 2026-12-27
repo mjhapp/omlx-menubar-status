@@ -55,7 +55,7 @@ final class StatusMonitor {
             OMLXHTTPClient(baseURL: url, apiKey: apiKey)
         },
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { interval in
-            try await Task.sleep(nanoseconds: UInt64(max(0, interval) * 1_000_000_000))
+            try await Task.sleep(for: .seconds(max(0, interval)))
         },
         statsInterval: TimeInterval = StatusMonitor.defaultStatsInterval,
         failureBackoff: TimeInterval = StatusMonitor.defaultFailureBackoff,

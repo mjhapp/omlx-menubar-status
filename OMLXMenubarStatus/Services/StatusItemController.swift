@@ -1,45 +1,5 @@
 import AppKit
-import Observation
 import SwiftUI
-
-/// Observable mirror of the user's window placement so the hosted
-/// SwiftUI content re-renders when it changes. The controller owns it
-/// and persists every change through the configuration store.
-@Observable
-final class PlacementState {
-    /// Where the dashboard lives; anything but `.menuBar` means a
-    /// standalone window.
-    var placement: WindowPlacement = .menuBar
-}
-
-/// Pure window-resize geometry for the panel.
-enum PanelGeometry {
-    /// AppKit window origin is the bottom-left corner, so keeping the top
-    /// edge fixed while the height changes means moving the origin by the
-    /// height delta — even after the user has dragged the panel.
-    static func fixedTopOriginY(
-        currentOriginY: CGFloat,
-        currentHeight: CGFloat,
-        newHeight: CGFloat
-    ) -> CGFloat {
-        currentOriginY + currentHeight - newHeight
-    }
-}
-
-/// Pure dismissal geometry for the dropdown panel.
-enum PopoverDismissal {
-    /// A click dismisses the dropdown when it lands outside both the panel
-    /// and the status-item button.
-    static func shouldClose(
-        point: NSPoint,
-        panelFrame: NSRect,
-        buttonFrame: NSRect?
-    ) -> Bool {
-        if panelFrame.contains(point) { return false }
-        if let buttonFrame, buttonFrame.contains(point) { return false }
-        return true
-    }
-}
 
 /// Owns the menubar status item and the dropdown panel.
 ///
