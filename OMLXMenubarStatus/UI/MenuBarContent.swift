@@ -9,7 +9,7 @@ struct MenuBarContent: View {
     let onOpenSettings: () -> Void
     /// Observable mirror of the user's window placement; shared across
     /// the dropdown and floating windows so both show the same state.
-    var placementState: PlacementState = PlacementState()
+    var placementState: PlacementState = .init()
     /// Reports a placement change; provided by the app composition root.
     var onPlacementChange: (WindowPlacement) -> Void = { _ in }
     /// When non-nil, enables the close button shown while pinned, which
@@ -28,7 +28,24 @@ struct MenuBarContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header
+            DashboardHeader(
+                headline: headline,
+                status: status,
+                pill: pill,
+                updatedAt: monitor.snapshot?.updatedAt,
+                showPickers: !fleet.isEmpty || monitor.connectionPhase == .online,
+                showScopePicker: monitor.connectionPhase == .online,
+                selectedServerID: Binding(
+                    get: { coordinator.selectedEntry?.id ?? fleet.first?.id ?? "" },
+                    set: { coordinator.select($0) }
+                ),
+                statsScope: Binding(
+                    get: { coordinator.statsScope },
+                    set: { coordinator.setStatsScope($0) }
+                ),
+                fleetEntries: fleet,
+                serverSelectionDisabled: fleet.count <= 1
+            )
             Divider()
             // No ScrollView here: the hosting panel sizes to the content,
             // and a ScrollView has no ambient height to fill, so it would
@@ -36,7 +53,14 @@ struct MenuBarContent: View {
             content
                 .padding(DashboardTheme.spaceS)
             Divider()
-            footer
+            DashboardFooter(
+                onOpenSettings: onOpenSettings,
+                onRefresh: { monitor.restart() },
+                onQuit: { NSApplication.shared.terminate(nil) },
+                placement: placementState.placement,
+                onPlacementChange: onPlacementChange,
+                onClose: onClose
+            )
         }
         .frame(width: 480)
         .background {
@@ -84,77 +108,9 @@ struct MenuBarContent: View {
         }
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: DashboardTheme.spaceXS) {
-            HStack(spacing: DashboardTheme.spaceXS + 2) {
-                DashboardTheme.iconBadge(status.systemImage, tint: status.toneColor)
-                Text(headline)
-                    .font(.headline)
-                StatusPillBadge(pill: pill)
-                Spacer(minLength: 8)
-                if let updatedAt = monitor.snapshot?.updatedAt {
-                    Text(updatedAt, format: .relative(presentation: .named))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .accessibilityLabel(
-                            "Updated \(updatedAt, format: .relative(presentation: .named))"
-                        )
-                }
-            }
-            if !fleet.isEmpty || monitor.connectionPhase == .online {
-                HStack(spacing: DashboardTheme.spaceXS) {
-                    serverPicker
-                    Spacer(minLength: 8)
-                    if monitor.connectionPhase == .online {
-                        scopePicker
-                    }
-                }
-            }
-        }
-        .padding(.horizontal, DashboardTheme.spaceS)
-        .padding(.vertical, 10)
-    }
-
-    // MARK: - Server picker
-
-    /// Every configured server, with the selected one first-class.
+    /// Every configured server, not just the selected one.
     private var fleet: [ServerFleetEntry] {
         coordinator.fleetEntries
-    }
-
-    /// Menu picker over the fleet; switching re-points the header, icon,
-    /// and stats at the chosen server.
-    private var serverPicker: some View {
-        let entries = fleet
-        return Picker("Server", selection: Binding(
-            get: { coordinator.selectedEntry?.id ?? entries.first?.id ?? "" },
-            set: { coordinator.select($0) }
-        )) {
-            ForEach(entries) { entry in
-                Text(entry.displayName).tag(entry.id)
-            }
-        }
-        .pickerStyle(.menu)
-        .controlSize(.small)
-        .labelsHidden()
-        .disabled(entries.count <= 1)
-        .accessibilityLabel("Server")
-    }
-
-    /// Session vs. all-time counters; switching re-polls every server.
-    private var scopePicker: some View {
-        Picker("Stats scope", selection: Binding(
-            get: { coordinator.statsScope },
-            set: { coordinator.setStatsScope($0) }
-        )) {
-            ForEach(StatsScope.allCases) { scope in
-                Text(scope.displayName).tag(scope)
-            }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .controlSize(.small)
-        .fixedSize()
     }
 
     // MARK: - Content
@@ -163,102 +119,26 @@ struct MenuBarContent: View {
     private var content: some View {
         switch monitor.connectionPhase {
         case .notConfigured:
-            EmptyStateView(
-                symbol: "server.rack",
-                title: "No server configured",
-                message: "Add the URL and API key of your oMLX server to see live status here."
+            ContentUnavailableView(
+                "No server configured",
+                systemImage: "server.rack",
+                description: Text(
+                    "Add the URL and API key of your oMLX server to see live status here."
+                )
             )
         case .offline, .unauthorized:
-            EmptyStateView(
-                symbol: monitor.connectionPhase == .unauthorized
+            // Dynamic headline: the title-key init takes a
+            // LocalizedStringKey, so this case builds the label directly.
+            ContentUnavailableView {
+                Label(headline, systemImage: monitor.connectionPhase == .unauthorized
                     ? "key.horizontal"
-                    : "wifi.exclamationmark",
-                title: headline,
-                message: monitor.lastFailureMessage ?? "Waiting for the server…"
-            )
+                    : "wifi.exclamationmark")
+            } description: {
+                Text(monitor.lastFailureMessage ?? "Waiting for the server…")
+            }
         case .online:
             OnlineContentView(coordinator: coordinator)
         }
-    }
-
-    private var footer: some View {
-        HStack(spacing: DashboardTheme.spaceXS) {
-            Button(action: onOpenSettings) {
-                Image(systemName: "gearshape")
-            }
-            .help("Settings…")
-            .keyboardShortcut(",", modifiers: .command)
-            .accessibilityLabel("Settings")
-
-            Button { monitor.restart() } label: {
-                Image(systemName: "arrow.clockwise")
-            }
-            .help("Refresh")
-            .accessibilityLabel("Refresh")
-
-            PlacementPicker(
-                selection: placementState.placement,
-                onSelect: { placement in
-                    // The controller owns placementState and applies the
-                    // window transition; writing here would make its
-                    // change guard see no-op.
-                    onPlacementChange(placement)
-                }
-            )
-            .accessibilityLabel("Window placement")
-
-            Button { NSApplication.shared.terminate(nil) } label: {
-                Image(systemName: "power")
-            }
-            .help("Quit")
-            .keyboardShortcut("q")
-            .accessibilityLabel("Quit")
-
-            Spacer(minLength: 0)
-
-            Text(AppVersion.label())
-                .font(.caption2)
-                .monospaced()
-                .foregroundStyle(.tertiary)
-                .accessibilityLabel("Version \(AppVersion.shortVersion())")
-
-            if placementState.placement == .floating, let onClose {
-                Button(action: onClose) {
-                    Image(systemName: "xmark")
-                }
-                .help("Close and unpin window")
-                .accessibilityLabel("Close and unpin window")
-            }
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
-        .padding(.horizontal, DashboardTheme.spaceS)
-        .padding(.vertical, DashboardTheme.spaceXS + 2)
-    }
-}
-
-/// Centered icon + title + message used for the non-online states.
-struct EmptyStateView: View {
-    let symbol: String
-    let title: String
-    let message: String
-
-    var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: symbol)
-                .font(.largeTitle)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Text(title)
-                .font(.headline)
-            Text(message)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 18)
     }
 }
 

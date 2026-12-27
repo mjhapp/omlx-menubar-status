@@ -3,6 +3,7 @@ import Testing
 @testable import OMLXMenubarStatus
 
 @Suite("Placement state")
+@MainActor
 struct PlacementStateTests {
     @Test func startsInMenubarPlacement() {
         #expect(PlacementState().placement == .menuBar)

@@ -58,6 +58,20 @@ struct SettingsFormModelTests {
         #expect(model.selectedServerID == model.serverDrafts[0].id)
     }
 
+    @Test("selectedServerTag mirrors the optional selection")
+    func selectedServerTagRoundTrip() {
+        let (model, _, _, _) = makeModel()
+        let firstID = model.serverDrafts[0].id
+
+        #expect(model.selectedServerTag == firstID)
+
+        model.selectedServerTag = ""
+        #expect(model.selectedServerID == nil)
+
+        model.selectedServerTag = firstID
+        #expect(model.selectedServerID == firstID)
+    }
+
     @Test("Saving an invalid URL fails without touching the stores")
     func invalidURLFails() throws {
         let config = MockConfigurationStore()
