@@ -223,6 +223,31 @@ struct SettingsFormModelTests {
         #expect(savedStore.menuBarMetric == .liveTokenRate)
     }
 
+    @Test("The color scheme loads from the store and applies immediately")
+    func appAppearanceAppliesImmediately() throws {
+        let store = MockConfigurationStore()
+        store.setAppAppearance(.dark)
+        let control = MockAppearanceControl()
+        let model = SettingsFormModel(
+            configurationStore: store,
+            keyStoreFactory: MockServerAPIKeyStoreFactory(),
+            monitorControl: RecordingMonitorReloader(),
+            loginItems: MockLoginItemAccess(),
+            appUpdater: MockAppUpdating(),
+            appearanceControl: control
+        )
+
+        #expect(model.appAppearanceInput == .dark)
+        #expect(control.applied.isEmpty)
+
+        model.setAppAppearance(.light)
+
+        #expect(model.appAppearanceInput == .light)
+        #expect(control.applied == [.light])
+        #expect(store.appAppearance == .light)
+        #expect(model.outcome == .saved)
+    }
+
     @Test("Row labels prefer the custom name, then the host")
     func rowLabels() {
         let (model, _, _, _) = makeModel()

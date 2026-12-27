@@ -108,6 +108,7 @@ final class MockConfigurationStore: ServerConfigurationStore, @unchecked Sendabl
     private var storedSelectedID: String?
     private var storedInterval: TimeInterval = 2
     private var storedMetric: MenuBarMetric = .off
+    private var storedAppearance: AppAppearance = .system
     private var storedPlacement: WindowPlacement = .menuBar
 
     var servers: [ServerConfig] { lock.withLock { storedServers } }
@@ -128,6 +129,11 @@ final class MockConfigurationStore: ServerConfigurationStore, @unchecked Sendabl
     }
     func setMenuBarMetric(_ metric: MenuBarMetric) {
         lock.withLock { storedMetric = metric }
+    }
+
+    var appAppearance: AppAppearance { lock.withLock { storedAppearance } }
+    func setAppAppearance(_ appearance: AppAppearance) {
+        lock.withLock { storedAppearance = appearance }
     }
 
     var windowPlacement: WindowPlacement { lock.withLock { storedPlacement } }
@@ -220,6 +226,16 @@ final class MockAppUpdating: AppUpdating {
 
     func checkForUpdates() {
         checkCount += 1
+    }
+}
+
+/// `AppearanceControl` double that records every application.
+@MainActor
+final class MockAppearanceControl: AppearanceControl {
+    private(set) var applied: [AppAppearance] = []
+
+    func apply(_ appearance: AppAppearance) {
+        applied.append(appearance)
     }
 }
 

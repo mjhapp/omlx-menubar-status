@@ -172,11 +172,13 @@ final class PreviewConfigurationStore: ServerConfigurationStore {
     func setSelectedServerID(_ id: String?) {}
     var pollingInterval: TimeInterval { 2 }
     var menuBarMetric: MenuBarMetric { .off }
+    var appAppearance: AppAppearance { .system }
     var windowPlacement: WindowPlacement { .menuBar }
     var topBarPosition: BarWindowPosition? { nil }
     var sideBarPosition: BarWindowPosition? { nil }
     func setPollingInterval(_ interval: TimeInterval) {}
     func setMenuBarMetric(_ metric: MenuBarMetric) {}
+    func setAppAppearance(_ appearance: AppAppearance) {}
     func setWindowPlacement(_ placement: WindowPlacement) {}
     func setTopBarPosition(_ position: BarWindowPosition?) {}
     func setSideBarPosition(_ position: BarWindowPosition?) {}

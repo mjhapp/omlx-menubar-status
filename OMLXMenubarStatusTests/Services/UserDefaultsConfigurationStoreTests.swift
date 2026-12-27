@@ -173,6 +173,34 @@ struct UserDefaultsConfigurationStoreTests {
         #expect(store.menuBarMetric == .off)
     }
 
+    @Test("The color scheme defaults to system and round-trips")
+    func appAppearanceRoundTrip() throws {
+        let defaults = try makeDefaults()
+        defer { defaults.store.removePersistentDomain(forName: defaults.suiteName) }
+        let store = UserDefaultsConfigurationStore(defaults: defaults.store)
+
+        #expect(store.appAppearance == .system)
+
+        store.setAppAppearance(.dark)
+        #expect(store.appAppearance == .dark)
+
+        store.setAppAppearance(.light)
+        #expect(store.appAppearance == .light)
+    }
+
+    @Test("A corrupt saved color scheme reads as system")
+    func corruptAppearanceFallsBackToSystem() throws {
+        let defaults = try makeDefaults()
+        defer { defaults.store.removePersistentDomain(forName: defaults.suiteName) }
+        defaults.store.set(
+            "not-an-appearance",
+            forKey: UserDefaultsConfigurationStore.Keys.appAppearance
+        )
+
+        let store = UserDefaultsConfigurationStore(defaults: defaults.store)
+        #expect(store.appAppearance == .system)
+    }
+
     @Test("The window placement defaults to the menubar and round-trips")
     func windowPlacementRoundTrip() throws {
         let defaults = try makeDefaults()

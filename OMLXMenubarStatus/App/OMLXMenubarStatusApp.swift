@@ -52,13 +52,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keyStoreFactory: keyStoreFactory
         )
         let appUpdater = SparkleAppUpdating()
+        // The stored color-scheme choice pins or unpins every window;
+        // the settings picker updates the same control live.
+        let appearanceControl = AppKitAppearanceControl()
+        appearanceControl.apply(configuration.appAppearance)
         let settingsWindow = SettingsWindowController {
             SettingsFormModel(
                 configurationStore: configuration,
                 keyStoreFactory: keyStoreFactory,
                 monitorControl: coordinator,
                 loginItems: SMAppServiceLoginItem(),
-                appUpdater: appUpdater
+                appUpdater: appUpdater,
+                appearanceControl: appearanceControl
             )
         }
         let statusController = StatusItemController(

@@ -26,6 +26,8 @@ final class SettingsFormModel {
     var selectedServerID: String?
     var pollingIntervalInput: TimeInterval
     var menuBarMetricInput: MenuBarMetric
+    /// The app's color scheme; changes apply and persist immediately.
+    var appAppearanceInput: AppAppearance
     private(set) var launchAtLoginEnabled: Bool
     private(set) var outcome: Outcome = .idle
 
@@ -34,22 +36,26 @@ final class SettingsFormModel {
     private let monitorControl: any MonitorReloader
     private let loginItems: any LoginItemAccess
     private let appUpdater: any AppUpdating
+    private let appearanceControl: any AppearanceControl
 
     init(
         configurationStore: any ServerConfigurationStore,
         keyStoreFactory: any ServerAPIKeyStoreFactory,
         monitorControl: any MonitorReloader,
         loginItems: any LoginItemAccess = SMAppServiceLoginItem(),
-        appUpdater: any AppUpdating
+        appUpdater: any AppUpdating,
+        appearanceControl: any AppearanceControl = AppKitAppearanceControl()
     ) {
         self.configurationStore = configurationStore
         self.keyStoreFactory = keyStoreFactory
         self.monitorControl = monitorControl
         self.loginItems = loginItems
         self.appUpdater = appUpdater
+        self.appearanceControl = appearanceControl
         launchAtLoginEnabled = loginItems.isEnabled
         pollingIntervalInput = configurationStore.pollingInterval
         menuBarMetricInput = configurationStore.menuBarMetric
+        appAppearanceInput = configurationStore.appAppearance
         serverDrafts = configurationStore.servers.map { config in
             let key = try? keyStoreFactory.keyStore(for: config.id).currentKey()
             return ServerDraft(
@@ -127,6 +133,16 @@ final class SettingsFormModel {
         } catch {
             outcome = .failed("Couldn't change the launch at login setting.")
         }
+    }
+
+    /// Sets the app's color scheme. The picker applies it right away —
+    /// like launch at login — so the whole app flips as the choice is
+    /// made; there is nothing to save.
+    func setAppAppearance(_ appearance: AppAppearance) {
+        appAppearanceInput = appearance
+        configurationStore.setAppAppearance(appearance)
+        appearanceControl.apply(appearance)
+        outcome = .saved
     }
 
     /// Runs the updater's check-for-updates flow. Sparkle shows its own

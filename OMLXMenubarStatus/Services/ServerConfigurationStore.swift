@@ -13,6 +13,8 @@ protocol ServerConfigurationStore: Sendable {
     func setSelectedServerID(_ id: String?)
     var pollingInterval: TimeInterval { get }
     var menuBarMetric: MenuBarMetric { get }
+    /// The app's color scheme: follows the system, or pins dark/light.
+    var appAppearance: AppAppearance { get }
     /// Where the dashboard window lives; persists across launches.
     var windowPlacement: WindowPlacement { get }
     /// Saved origin of the top-placement bar; nil until the user drags it.
@@ -25,6 +27,7 @@ protocol ServerConfigurationStore: Sendable {
     var sideBarRowCount: Int { get }
     func setPollingInterval(_ interval: TimeInterval)
     func setMenuBarMetric(_ metric: MenuBarMetric)
+    func setAppAppearance(_ appearance: AppAppearance)
     func setWindowPlacement(_ placement: WindowPlacement)
     func setTopBarPosition(_ position: BarWindowPosition?)
     func setSideBarPosition(_ position: BarWindowPosition?)
@@ -54,6 +57,7 @@ struct UserDefaultsConfigurationStore: ServerConfigurationStore {
         static let endpointURL = "server.endpointURL"
         static let pollingInterval = "server.pollingInterval"
         static let menuBarMetric = "menubar.metric"
+        static let appAppearance = "appearance.mode"
         static let servers = "servers.list"
         static let selectedServerID = "servers.selectedID"
         static let windowPlacement = "window.placement"
@@ -157,6 +161,22 @@ struct UserDefaultsConfigurationStore: ServerConfigurationStore {
 
     func setMenuBarMetric(_ metric: MenuBarMetric) {
         defaults.set(metric.rawValue, forKey: Keys.menuBarMetric)
+    }
+
+    // MARK: - Appearance
+
+    /// Unknown or corrupt values fall back to following the system.
+    var appAppearance: AppAppearance {
+        guard let saved = defaults.string(forKey: Keys.appAppearance),
+              let appearance = AppAppearance(rawValue: saved)
+        else {
+            return .system
+        }
+        return appearance
+    }
+
+    func setAppAppearance(_ appearance: AppAppearance) {
+        defaults.set(appearance.rawValue, forKey: Keys.appAppearance)
     }
 
     // MARK: - Window placement

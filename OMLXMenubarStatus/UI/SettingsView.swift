@@ -66,6 +66,31 @@ struct SettingsView: View {
                 .foregroundStyle(.secondary)
             }
 
+            Section("Appearance") {
+                Picker(
+                    "Color scheme",
+                    selection: Binding(
+                        get: { model.appAppearanceInput },
+                        set: { model.setAppAppearance($0) }
+                    )
+                ) {
+                    ForEach(AppAppearance.allCases) { appearance in
+                        Label(
+                            appearance.displayName,
+                            systemImage: appearance.systemImageName
+                        )
+                        .tag(appearance)
+                    }
+                }
+                .accessibilityLabel("Color scheme")
+                Text(
+                    "Pick Dark or Light, or follow your system's appearance. "
+                        + "Changes apply right away."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+
             Section("Updates") {
                 LabeledContent("Version", value: AppVersion.label())
                     .accessibilityLabel("App version")
