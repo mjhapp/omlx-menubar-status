@@ -1,16 +1,31 @@
 import SwiftUI
+import AppKit
 
 /// The single-line readout shown in the top-placement bar: the placement
 /// picker, the selected server's metrics, and compact server pills.
 ///
-/// Fixed size and no dismiss affordance — the only way out is the
-/// segmented control. Every metric degrades to "—" so the bar renders
-/// identically offline.
+/// No dismiss affordance — the only way out is the segmented control.
+/// Dragging the display area (everything but the picker, which keeps
+/// exclusive claim over its own region) reports incremental translation
+/// along the content's long axis, which the controller turns into a
+/// clamped window resize; the horizontal padding ring still moves the
+/// window. Every metric degrades to "—" so the bar renders identically
+/// offline.
 struct TopBarContent: View {
     let coordinator: FleetCoordinator
     /// Observable mirror of the user's window placement.
     var placementState: PlacementState = PlacementState()
     var onPlacementChange: (WindowPlacement) -> Void = { _ in }
+    /// Reports the cumulative translation along the content's long axis
+    /// during a display-area drag; nil disables the resize gesture.
+    var onResizeChanged: ((CGFloat) -> Void)? = nil
+    /// Fires when a resize drag ends so the controller can reset its
+    /// per-drag state.
+    var onResizeEnded: (() -> Void)? = nil
+    /// Cursor shown while hovering the resizable region; each placement
+    /// orients it for its own screen-space drag direction (the side
+    /// bar's content is rotated a quarter turn).
+    var resizeCursor: NSCursor = .resizeLeftRight
 
     var body: some View {
         HStack(spacing: DashboardTheme.spaceS) {
@@ -25,15 +40,44 @@ struct TopBarContent: View {
             )
             .accessibilityLabel("Window placement")
 
+            resizableDisplayArea
+        }
+        .padding(.horizontal, DashboardTheme.spaceS)
+        .frame(height: 36)
+        .fixedSize()
+    }
+
+    /// Metrics, divider, and server pills — the display-only region that
+    /// doubles as the resize grab surface. The content shape makes the
+    /// gaps between pills part of the region, so the drag works anywhere
+    /// along the bar but never starts on the placement picker.
+    private var resizableDisplayArea: some View {
+        HStack(spacing: DashboardTheme.spaceS) {
             metricsLine
 
             Divider()
 
             serverPills
         }
-        .padding(.horizontal, DashboardTheme.spaceS)
-        .frame(height: 36)
         .fixedSize()
+        .contentShape(Rectangle())
+        .onContinuousHover(coordinateSpace: .local) { phase in
+            switch phase {
+            case .active: resizeCursor.set()
+            case .ended: NSCursor.arrow.set()
+            }
+        }
+        .gesture(resizeGesture)
+    }
+
+    private var resizeGesture: some Gesture {
+        DragGesture(minimumDistance: 2)
+            .onChanged { value in
+                onResizeChanged?(value.translation.width)
+            }
+            .onEnded { _ in
+                onResizeEnded?()
+            }
     }
 
     // MARK: - Metrics

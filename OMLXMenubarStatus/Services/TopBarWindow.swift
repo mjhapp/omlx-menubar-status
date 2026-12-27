@@ -5,11 +5,10 @@ import AppKit
 /// A borderless, non-activating panel with a vibrant surface: draggable
 /// by its background, never hidden on deactivation, and with no close
 /// affordance — the segmented control in its content is the only way
-/// out. Resizable along the long dimension: the panels carry the
-/// `.resizable` mask, and the controller pins the short axis and clamps
-/// the long one between the content's length and the screen. The side
-/// window uses the top window's nominal dimensions swapped, so its
-/// rotated content fits pixel-for-pixel.
+/// out. Resizing happens through the content's drag gestures (a
+/// borderless panel gets no window-server edge-drag zones), with the
+/// controller clamping the result. The side window uses the top window's
+/// nominal dimensions swapped, so its rotated content fits pixel-for-pixel.
 enum TopBarWindow {
     /// Nominal size the panels are created at; the controller resizes
     /// them to the content's length immediately after install.
@@ -23,7 +22,7 @@ enum TopBarWindow {
     static func make(size: NSSize) -> NSPanel {
         let panel = NSPanel(
             contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.borderless, .nonactivatingPanel, .resizable],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )

@@ -32,6 +32,12 @@ final class StatusItemController: NSObject {
     private var barHostings: [WindowPlacement: NSHostingView<AnyView>] = [:]
     /// Length the side bar's rotated content is currently framed at.
     private var sideBarContentLength: CGFloat = TopBarWindow.size.width
+    /// Cumulative translation of each in-flight long-axis resize drag,
+    /// so successive drag events convert to incremental deltas.
+    private var barResizeTranslations: [WindowPlacement: CGFloat] = [:]
+    /// Each bar's minimum length (what its content needs), refreshed
+    /// whenever the fleet changes so drag clamping never re-measures.
+    private var barMinLengths: [WindowPlacement: CGFloat] = [:]
     private var barMoveTasks: [WindowPlacement: Task<Void, Never>] = [:]
     private var monitors: [Any] = []
     private var topAnchorY: CGFloat = 0
@@ -347,13 +353,22 @@ final class StatusItemController: NSObject {
 
     // MARK: - Bar placements (top and side)
 
-    private func topBarContent() -> TopBarContent {
+    private func topBarContent(for placement: WindowPlacement) -> TopBarContent {
         TopBarContent(
             coordinator: coordinator,
             placementState: placementState,
-            onPlacementChange: { [weak self] placement in
-                self?.setPlacement(placement)
-            }
+            onPlacementChange: { [weak self] newPlacement in
+                self?.setPlacement(newPlacement)
+            },
+            onResizeChanged: { [weak self] translation in
+                self?.applyBarResize(placement, translation: translation)
+            },
+            onResizeEnded: { [weak self] in
+                self?.barResizeTranslations[placement] = nil
+            },
+            // The side bar's content is rotated a quarter turn, so its
+            // long axis runs vertically on screen.
+            resizeCursor: placement == .top ? .resizeLeftRight : .resizeUpDown
         )
     }
 
@@ -363,7 +378,7 @@ final class StatusItemController: NSObject {
     /// current long-dimension length in points; the unrotated content is
     /// framed to it so the rotation fills the window exactly.
     private func sideBarContent(length: CGFloat) -> some View {
-        topBarContent()
+        topBarContent(for: .side)
             .frame(
                 width: length,
                 height: TopBarWindow.size.height
@@ -380,7 +395,7 @@ final class StatusItemController: NSObject {
     /// hosting view reports the fit-to-content width of the unrotated
     /// top bar, which is what both placements size themselves to.
     private func measureBarContentLength() -> CGFloat {
-        let hosting = NSHostingView(rootView: topBarContent())
+        let hosting = NSHostingView(rootView: topBarContent(for: .top))
         return ceil(hosting.fittingSize.width)
     }
 
@@ -407,7 +422,11 @@ final class StatusItemController: NSObject {
         case .top:
             installedNow = bars[placement] == nil
             if installedNow {
-                installBar(placement, panel: TopBarWindow.make(), content: topBarContent())
+                installBar(
+                    placement,
+                    panel: TopBarWindow.make(),
+                    content: topBarContent(for: .top)
+                )
             }
         case .side:
             installedNow = bars[placement] == nil
@@ -430,37 +449,77 @@ final class StatusItemController: NSObject {
     /// Sizes a bar window along its long dimension. On first install the
     /// window hugs its content exactly; afterwards it only grows, so a
     /// manually widened bar survives fleet changes. The short axis stays
-    /// locked, and the min/max sizes keep the user's own edge-dragging
-    /// from ever clipping the content or overshooting the screen. The
-    /// top bar grows rightward from its left edge; the side bar grows
-    /// downward from its top edge.
+    /// locked, and the result is always clamped between the content's
+    /// length and the screen. The top bar grows rightward from its left
+    /// edge; the side bar grows downward from its top edge.
     private func refreshBarSize(
         _ placement: WindowPlacement,
         initialFit: Bool
     ) {
         guard let panel = bars[placement] else { return }
-        let isTop = placement == .top
-        let shortAxis = TopBarWindow.size.height
         let maxScreenLength = barMaxScreenLength(placement)
         // The content's length is the floor: manual resizing may widen
         // the bar but never shrink it below what the content needs.
         let minLength = BarGeometry.clampedLength(
             measureBarContentLength(),
-            minimum: shortAxis,
+            minimum: TopBarWindow.size.height,
             maximum: maxScreenLength
         )
-        let currentLength = isTop ? panel.frame.width : panel.frame.height
+        barMinLengths[placement] = minLength
+        let currentLength = placement == .top
+            ? panel.frame.width
+            : panel.frame.height
         let target = initialFit
             ? minLength
             : max(currentLength, minLength)
-        let newLength = BarGeometry.clampedLength(
-            target,
-            minimum: minLength,
-            maximum: maxScreenLength
+        applyBarLength(
+            BarGeometry.clampedLength(
+                target,
+                minimum: minLength,
+                maximum: maxScreenLength
+            ),
+            to: placement
         )
+    }
 
+    /// Applies one long-axis resize drag: the content view reports the
+    /// gesture's cumulative translation, which converts to an incremental
+    /// delta against the previous event. The result clamps between the
+    /// cached content floor and the screen — never re-measuring content
+    /// on every event.
+    private func applyBarResize(
+        _ placement: WindowPlacement,
+        translation: CGFloat
+    ) {
+        guard let panel = bars[placement] else { return }
+        let last = barResizeTranslations[placement] ?? 0
+        barResizeTranslations[placement] = translation
+        let delta = translation - last
+        guard delta != 0 else { return }
+        let currentLength = placement == .top
+            ? panel.frame.width
+            : panel.frame.height
+        applyBarLength(
+            BarGeometry.clampedLength(
+                currentLength + delta,
+                minimum: barMinLengths[placement] ?? TopBarWindow.size.height,
+                maximum: barMaxScreenLength(placement)
+            ),
+            to: placement
+        )
+    }
+
+    /// Resizes a bar window to `newLength` along its long dimension,
+    /// anchored at its fixed edge, and re-frames the side bar's rotated
+    /// content when that length moves.
+    private func applyBarLength(
+        _ newLength: CGFloat,
+        to placement: WindowPlacement
+    ) {
+        guard let panel = bars[placement] else { return }
+        let shortAxis = TopBarWindow.size.height
         var frame = panel.frame
-        if isTop {
+        if placement == .top {
             frame.size = NSSize(width: newLength, height: shortAxis)
         } else {
             frame.origin.y = PanelGeometry.fixedTopOriginY(
@@ -478,12 +537,6 @@ final class StatusItemController: NSObject {
             }
         }
         panel.setFrame(frame, display: true)
-        panel.minSize = isTop
-            ? NSSize(width: minLength, height: shortAxis)
-            : NSSize(width: shortAxis, height: minLength)
-        panel.maxSize = isTop
-            ? NSSize(width: maxScreenLength, height: shortAxis)
-            : NSSize(width: shortAxis, height: maxScreenLength)
     }
 
     /// Re-fits whichever bar is on screen when the fleet changes.
