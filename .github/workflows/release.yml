@@ -28,8 +28,9 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME#v}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          # Bundle version is <tag>.<run>; build number is the CI run.
-          echo "short=$TAG.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          # Bundle version is the tag itself (e.g. "0.3"); the build
+          # number is the CI run, shown in parentheses after it.
+          echo "short=$TAG" >> "$GITHUB_OUTPUT"
           echo "build=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
       - name: Create temporary keychain

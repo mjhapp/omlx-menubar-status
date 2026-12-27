@@ -44,7 +44,7 @@ struct DashboardFooter: View {
                 .font(.caption)
                 .monospaced()
                 .foregroundStyle(.tertiary)
-                .accessibilityLabel("Version \(AppVersion.shortVersion())")
+                .accessibilityLabel("Version \(AppVersion.label())")
 
             if placement == .floating, let onClose {
                 Button(action: onClose) {

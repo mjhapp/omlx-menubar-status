@@ -2,13 +2,17 @@ import Foundation
 
 /// The app's own version, read from the bundle's Info.plist.
 ///
-/// Release builds carry the CI-computed marketing version (e.g. "0.12");
-/// local builds carry whatever `project.yml` sets. The display is
-/// short-only — build numbers are release-engineering noise.
+/// Release builds carry the tag as the marketing version (e.g. "0.3")
+/// and the CI run number as the build; local builds carry whatever
+/// `project.yml` sets. The display pairs the two: "v0.3 (42)".
 enum AppVersion {
-    /// "v0.12", or "v—" when the bundle carries no version.
+    /// "v0.3 (42)", or "v—" when the bundle carries no version.
     static func label(bundle: Bundle = .main) -> String {
-        "v" + shortVersion(bundle: bundle)
+        let short = shortVersion(bundle: bundle)
+        guard short != "—" else { return "v—" }
+        let build = buildNumber(bundle: bundle)
+        guard build != "—" else { return "v" + short }
+        return "v\(short) (\(build))"
     }
 
     /// The bundle's CFBundleShortVersionString, or "—" when missing.
@@ -18,5 +22,14 @@ enum AppVersion {
         ) as? String, !version.isEmpty
         else { return "—" }
         return version
+    }
+
+    /// The bundle's CFBundleVersion, or "—" when missing.
+    static func buildNumber(bundle: Bundle = .main) -> String {
+        guard let build = bundle.object(
+            forInfoDictionaryKey: "CFBundleVersion"
+        ) as? String, !build.isEmpty
+        else { return "—" }
+        return build
     }
 }

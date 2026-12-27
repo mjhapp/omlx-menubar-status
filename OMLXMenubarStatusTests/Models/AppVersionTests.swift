@@ -20,11 +20,22 @@ private final class StubBundle: Bundle, @unchecked Sendable {
 }
 
 struct AppVersionTests {
-    @Test("The label prefixes the bundle's short version")
-    func labelUsesShortVersion() {
-        let bundle = StubBundle(values: ["CFBundleShortVersionString": "0.12"])
-        #expect(AppVersion.label(bundle: bundle) == "v0.12")
-        #expect(AppVersion.shortVersion(bundle: bundle) == "0.12")
+    @Test("The label pairs the short version with the build number")
+    func labelPairsVersionAndBuild() {
+        let bundle = StubBundle(values: [
+            "CFBundleShortVersionString": "0.3",
+            "CFBundleVersion": "42",
+        ])
+        #expect(AppVersion.label(bundle: bundle) == "v0.3 (42)")
+        #expect(AppVersion.shortVersion(bundle: bundle) == "0.3")
+        #expect(AppVersion.buildNumber(bundle: bundle) == "42")
+    }
+
+    @Test("A missing build number leaves the label short-only")
+    func missingBuildOmitsParentheses() {
+        let bundle = StubBundle(values: ["CFBundleShortVersionString": "0.3"])
+        #expect(AppVersion.label(bundle: bundle) == "v0.3")
+        #expect(AppVersion.buildNumber(bundle: bundle) == "—")
     }
 
     @Test("A missing or empty version falls back to an em dash")
