@@ -78,27 +78,47 @@ struct TopBarContent: View {
         )
     }
 
-    /// The bottom-edge grab surface: dragging it adds or removes rows in
-    /// `rowPitch` steps (the controller converts the translation).
+    /// The bottom-edge grab surface: a visible grip centered on an
+    /// invisible 8pt-tall strip that brightens on hover. Dragging it
+    /// adds or removes rows in `rowPitch` steps (the controller
+    /// converts the translation).
     private var rowResizeStrip: some View {
-        Color.clear
-            .frame(height: 8)
-            .contentShape(Rectangle())
-            .onContinuousHover(coordinateSpace: .local) { phase in
-                switch phase {
-                case .active: rowsCursor.set()
-                case .ended: NSCursor.arrow.set()
-                }
+        ZStack {
+            Color.clear
+            gripHandle
+        }
+        .frame(height: 8)
+        .contentShape(Rectangle())
+        .onContinuousHover(coordinateSpace: .local) { phase in
+            switch phase {
+            case .active:
+                stripHovering = true
+                rowsCursor.set()
+            case .ended:
+                stripHovering = false
+                NSCursor.arrow.set()
             }
-            .highPriorityGesture(
-                DragGesture(minimumDistance: 2)
-                    .onChanged { value in
-                        onRowsChanged?(value.translation.height)
-                    }
-                    .onEnded { _ in
-                        onRowsEnded?()
-                    }
-            )
+        }
+        .highPriorityGesture(
+            DragGesture(minimumDistance: 2)
+                .onChanged { value in
+                    onRowsChanged?(value.translation.height)
+                }
+                .onEnded { _ in
+                    onRowsEnded?()
+                }
+        )
+    }
+
+    /// The little capsule that says "grab me"; quiet at rest, brighter
+    /// under the pointer.
+    @State private var stripHovering = false
+
+    private var gripHandle: some View {
+        RoundedRectangle(cornerRadius: 1.5)
+            .fill(.secondary.opacity(stripHovering ? 0.9 : 0.4))
+            .frame(width: 44, height: 3)
+            .accessibilityHidden(true)
     }
 }
 

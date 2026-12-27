@@ -38,6 +38,9 @@ final class StatusItemController: NSObject {
     /// the row count it has previewed so far.
     private var barRowDragBases: [WindowPlacement: Int] = [:]
     private var barRowDragTargets: [WindowPlacement: Int] = [:]
+    /// The dashed outline tracing a bar's bounds while a row drag is in
+    /// flight — a plain layer update per step, no SwiftUI work.
+    private var barDragOutlines: [WindowPlacement: CAShapeLayer] = [:]
     private var barMoveTasks: [WindowPlacement: Task<Void, Never>] = [:]
     private var monitors: [Any] = []
     private var topAnchorY: CGFloat = 0
@@ -615,6 +618,43 @@ final class StatusItemController: NSObject {
             )
         }
         panel.setFrame(frame, display: true)
+        showBarDragOutline(placement)
+    }
+
+    /// Traces the bar's current bounds with a dashed outline just inside
+    /// the window's rounded edge, so the size the drag is snapping to
+    /// reads at a glance. Pure layer work — cheap enough per drag event.
+    private func showBarDragOutline(_ placement: WindowPlacement) {
+        guard let panel = bars[placement],
+              let surface = panel.contentView,
+              let surfaceLayer = surface.layer
+        else { return }
+        let outline: CAShapeLayer
+        if let existing = barDragOutlines[placement] {
+            outline = existing
+        } else {
+            outline = CAShapeLayer()
+            outline.strokeColor = NSColor.tertiaryLabelColor.cgColor
+            outline.fillColor = nil
+            outline.lineWidth = 1.5
+            outline.lineDashPattern = [5, 4]
+            barDragOutlines[placement] = outline
+            surfaceLayer.addSublayer(outline)
+        }
+        let bounds = surface.bounds.insetBy(dx: 2, dy: 2)
+        outline.frame = surface.bounds
+        outline.path = CGPath(
+            roundedRect: bounds,
+            cornerWidth: TopBarWindow.cornerRadius - 2,
+            cornerHeight: TopBarWindow.cornerRadius - 2,
+            transform: nil
+        )
+    }
+
+    /// Removes the drag outline, if one is showing.
+    private func hideBarDragOutline(_ placement: WindowPlacement) {
+        barDragOutlines[placement]?.removeFromSuperlayer()
+        barDragOutlines[placement] = nil
     }
 
     /// Ends a row drag: persists the previewed count (when it moved) and
@@ -623,6 +663,7 @@ final class StatusItemController: NSObject {
         defer {
             barRowDragBases[placement] = nil
             barRowDragTargets[placement] = nil
+            hideBarDragOutline(placement)
         }
         guard let rows = barRowDragTargets[placement],
               rows != storedRowCount(placement) else { return }
