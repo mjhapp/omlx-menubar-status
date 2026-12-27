@@ -28,7 +28,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var appUpdater: SparkleAppUpdating?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // TEMP DEBUG (remove with DebugFleetConfigurationStore.swift):
+        // debug builds see six extra offline servers for bar-layout
+        // testing; release builds see exactly what is configured.
+        #if DEBUG
+        let configuration = DebugFleetConfigurationStore(
+            wrapping: UserDefaultsConfigurationStore()
+        )
+        #else
         let configuration = UserDefaultsConfigurationStore()
+        #endif
         // Keychain labels name each server in the access-consent prompt
         // ("OMLX API key — Lab box") instead of an empty name.
         let keyStoreFactory = KeychainServerAPIKeyStoreFactory(
