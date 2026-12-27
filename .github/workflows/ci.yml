@@ -28,4 +28,5 @@ jobs:
           xcodebuild test \
             -project OMLXMenubarStatus.xcodeproj \
             -scheme OMLXMenubarStatus \
-            -destination 'platform=macOS,arch=arm64'
+            -destination 'platform=macOS,arch=arm64' \
+            CODE_SIGN_IDENTITY=-

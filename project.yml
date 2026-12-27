@@ -57,8 +57,15 @@ targets:
         DEVELOPMENT_TEAM: JFBA4M48XU
         ENABLE_PREVIEWS: YES
       configs:
+        # Debug signs with the team's Apple Development certificate so the
+        # app's designated requirement is stable across rebuilds — Keychain
+        # items trust it and stop prompting on every build. Ad-hoc ("-")
+        # churns the requirement each rebuild, re-triggering the consent
+        # dialog per stored server key.
+        Debug:
+          CODE_SIGN_IDENTITY: "Apple Development"
         # Release builds carry the Developer ID identity so they can be
-        # notarized; Debug/Test stay ad-hoc for local development.
+        # notarized.
         Release:
           CODE_SIGN_STYLE: Manual
           CODE_SIGN_IDENTITY: "Developer ID Application"
@@ -77,8 +84,14 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: JFBA4M48XU
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/OMLXMenubarStatus.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/OMLXMenubarStatus"
         BUNDLE_LOADER: "$(TEST_HOST)"
+      configs:
+        # Match the app's Debug identity so the sandboxed test host loads
+        # the bundle; CI overrides both targets back to ad-hoc.
+        Debug:
+          CODE_SIGN_IDENTITY: "Apple Development"
 schemes:
   OMLXMenubarStatus:
     build:
