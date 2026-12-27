@@ -146,6 +146,17 @@ final class MockConfigurationStore: ServerConfigurationStore, @unchecked Sendabl
         lock.withLock { storedSideBarPosition = position }
     }
 
+    private var storedTopRowCount = 1
+    private var storedSideRowCount = 1
+    var topBarRowCount: Int { lock.withLock { storedTopRowCount } }
+    func setTopBarRowCount(_ rows: Int) {
+        lock.withLock { storedTopRowCount = max(1, rows) }
+    }
+    var sideBarRowCount: Int { lock.withLock { storedSideRowCount } }
+    func setSideBarRowCount(_ rows: Int) {
+        lock.withLock { storedSideRowCount = max(1, rows) }
+    }
+
     /// Test convenience for the single-server era: reads and writes the
     /// first server's endpoint. Setting nil removes it.
     var endpointURL: URL? {

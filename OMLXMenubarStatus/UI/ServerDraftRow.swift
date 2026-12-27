@@ -32,6 +32,11 @@ struct ServerDraftRow: View {
             )
             .font(.caption)
             .foregroundStyle(.secondary)
+            Toggle("Show in top and side bars", isOn: $draft.showsInBars)
+                .accessibilityHint(
+                    "Hidden servers still appear in the dropdown and "
+                        + "floating views."
+                )
         }
         .padding(.vertical, 2)
     }

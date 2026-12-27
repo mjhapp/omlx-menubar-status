@@ -27,14 +27,20 @@ final class StatusItemController: NSObject {
     private var dashboard: NSWindow?
     /// Standalone bar windows keyed by placement (`.top`, `.side`).
     private var bars: [WindowPlacement: NSPanel] = [:]
-    /// Hosting views for the bar windows; the side bar's root view is
-    /// rebuilt whenever its rotated content's length changes.
+    /// Hosting views for the bar windows; their root views are rebuilt
+    /// whenever the window length or the pill grouping changes.
     private var barHostings: [WindowPlacement: NSHostingView<AnyView>] = [:]
-    /// Length the side bar's rotated content is currently framed at.
-    private var sideBarContentLength: CGFloat = TopBarWindow.size.width
+    /// The pill grouping each bar's content currently renders.
+    private var barRowCaches: [WindowPlacement: [[ServerFleetEntry]]] = [:]
+    /// The window length each bar's content is currently framed at.
+    private var barContentLengths: [WindowPlacement: CGFloat] = [:]
     /// Cumulative translation of each in-flight long-axis resize drag,
     /// so successive drag events convert to incremental deltas.
     private var barResizeTranslations: [WindowPlacement: CGFloat] = [:]
+    /// Cumulative translation of each in-flight bottom-edge row drag,
+    /// and the stored row count it began from.
+    private var barRowTranslations: [WindowPlacement: CGFloat] = [:]
+    private var barRowDragBases: [WindowPlacement: Int] = [:]
     /// Each bar's minimum length (what its content needs), refreshed
     /// whenever the fleet changes so drag clamping never re-measures.
     private var barMinLengths: [WindowPlacement: CGFloat] = [:]
@@ -353,13 +359,37 @@ final class StatusItemController: NSObject {
 
     // MARK: - Bar placements (top and side)
 
-    private func topBarContent(for placement: WindowPlacement) -> TopBarContent {
+    /// The bar's user-owned row count, persisted per placement.
+    private func storedRowCount(_ placement: WindowPlacement) -> Int {
+        switch placement {
+        case .top: configurationStore.topBarRowCount
+        case .side: configurationStore.sideBarRowCount
+        case .menuBar, .floating: 1
+        }
+    }
+
+    private func setStoredRowCount(
+        _ rows: Int,
+        placement: WindowPlacement
+    ) {
+        switch placement {
+        case .top: configurationStore.setTopBarRowCount(rows)
+        case .side: configurationStore.setSideBarRowCount(rows)
+        case .menuBar, .floating: break
+        }
+    }
+
+    private func topBarContent(
+        for placement: WindowPlacement,
+        pillRows: [[ServerFleetEntry]]
+    ) -> TopBarContent {
         TopBarContent(
             coordinator: coordinator,
             placementState: placementState,
             onPlacementChange: { [weak self] newPlacement in
                 self?.setPlacement(newPlacement)
             },
+            pillRows: pillRows,
             onResizeChanged: { [weak self] translation in
                 self?.applyBarResize(placement, translation: translation)
             },
@@ -368,48 +398,140 @@ final class StatusItemController: NSObject {
             },
             // The side bar's content is rotated a quarter turn, so its
             // long axis runs vertically on screen.
-            resizeCursor: placement == .top ? .resizeLeftRight : .resizeUpDown
+            resizeCursor: placement == .top ? .resizeLeftRight : .resizeUpDown,
+            onRowsChanged: { [weak self] translation in
+                self?.applyBarRows(placement, translation: translation)
+            },
+            onRowsEnded: { [weak self] in
+                self?.barRowTranslations[placement] = nil
+                self?.barRowDragBases[placement] = nil
+            },
+            // The bottom-edge strip drags along the screen axis
+            // perpendicular to the long-axis region.
+            rowsCursor: placement == .top ? .resizeUpDown : .resizeLeftRight
         )
     }
 
-    /// The side bar's content: the exact same view, rotated clockwise a
-    /// quarter turn as a raster — pixel-for-pixel, text included — laid
-    /// out inside the swapped-dimensions window. `length` is the bar's
-    /// current long-dimension length in points; the unrotated content is
-    /// framed to it so the rotation fills the window exactly.
-    private func sideBarContent(length: CGFloat) -> some View {
-        topBarContent(for: .side)
-            .frame(
-                width: length,
-                height: TopBarWindow.size.height
+    /// The bar's full content for a placement at a window length: the
+    /// unrotated top bar, or — for the side placement — the exact same
+    /// view rotated clockwise a quarter turn as a raster, pixel-for-pixel,
+    /// text included, framed so the rotation fills the swapped-dimensions
+    /// window exactly.
+    private func barContent(
+        placement: WindowPlacement,
+        length: CGFloat,
+        pillRows: [[ServerFleetEntry]]
+    ) -> some View {
+        let content = topBarContent(for: placement, pillRows: pillRows)
+        guard placement == .side else {
+            return AnyView(
+                content.frame(maxWidth: .infinity, alignment: .leading)
             )
-            .fixedSize()
-            .rotationEffect(.degrees(90))
-            .frame(
-                width: TopBarWindow.size.height,
-                height: length
-            )
+        }
+        let height = CGFloat(max(pillRows.count, 1)) * TopBarWindow.size.height
+        return AnyView(
+            content
+                .frame(width: length, height: height)
+                .fixedSize()
+                .rotationEffect(.degrees(90))
+                .frame(
+                    width: TopBarWindow.size.height,
+                    height: length
+                )
+        )
     }
 
-    /// The bar content's intrinsic long-dimension length: an unattached
-    /// hosting view reports the fit-to-content width of the unrotated
-    /// top bar, which is what both placements size themselves to.
-    private func measureBarContentLength() -> CGFloat {
-        let hosting = NSHostingView(rootView: topBarContent(for: .top))
-        return ceil(hosting.fittingSize.width)
+    /// The server pills shown in bars, grouped per row: measured pill
+    /// widths plus the header's measured width feed the balanced layout,
+    /// with the header leading the first row.
+    private func barPillRows(
+        placement: WindowPlacement,
+        rowLength: CGFloat
+    ) -> [[ServerFleetEntry]] {
+        let entries = coordinator.fleetEntries.filter(\.showsInBars)
+        guard !entries.isEmpty else { return [] }
+        let assignment = BarRowLayout.rows(
+            itemWidths: [measureHeaderWidth()]
+                + entries.map(measurePillWidth),
+            spacing: DashboardTheme.spaceS,
+            rowLength: rowLength,
+            rowCount: storedRowCount(placement)
+        )
+        // Item 0 is the header; each group's remaining indices select
+        // pills.
+        return assignment.map { row in
+            row.filter { $0 > 0 }.map { entries[$0 - 1] }
+        }
+    }
+
+    private func measurePillWidth(_ entry: ServerFleetEntry) -> CGFloat {
+        ceil(
+            NSHostingView(rootView: ServerPill(entry: entry)).fittingSize.width
+        )
+    }
+
+    private func measureHeaderWidth() -> CGFloat {
+        ceil(
+            NSHostingView(
+                rootView: TopBarHeader(
+                    coordinator: coordinator,
+                    placementState: placementState
+                )
+            ).fittingSize.width
+        )
+    }
+
+    /// The bar's minimum length: the widest row of the balanced split of
+    /// the content into the user's row count. The split that minimizes
+    /// the widest row does not depend on the row length, so this is the
+    /// shortest window in which every row fits.
+    private func barContentMinLength(_ placement: WindowPlacement) -> CGFloat {
+        let entries = coordinator.fleetEntries.filter(\.showsInBars)
+        guard !entries.isEmpty else { return TopBarWindow.size.height }
+        let itemWidths = [measureHeaderWidth()] + entries.map(measurePillWidth)
+        let assignment = BarRowLayout.rows(
+            itemWidths: itemWidths,
+            spacing: DashboardTheme.spaceS,
+            rowLength: .greatestFiniteMagnitude,
+            rowCount: storedRowCount(placement)
+        )
+        let widestRow = assignment
+            .map { row in
+                BarRowLayout.rowWidth(
+                    row.map { itemWidths[$0] },
+                    spacing: DashboardTheme.spaceS
+                )
+            }
+            .max() ?? TopBarWindow.size.height
+        return ceil(widestRow) + 2 * DashboardTheme.spaceS
+    }
+
+    /// The screen a bar lives on; nil only when no screen exists.
+    private func barScreen(_ placement: WindowPlacement) -> NSScreen? {
+        bars[placement].flatMap { panel in
+            NSScreen.screens.first { $0.frame.contains(panel.frame.origin) }
+        } ?? NSScreen.main
     }
 
     /// The screen a bar lives on bounds its long dimension: the visible
     /// frame's width for the top bar, its height for the side bar.
     private func barMaxScreenLength(_ placement: WindowPlacement) -> CGFloat {
-        let panel = bars[placement]
-        let screen = panel.flatMap { panel in
-            NSScreen.screens.first { $0.frame.contains(panel.frame.origin) }
-        } ?? NSScreen.main
-        guard let screen else { return .greatestFiniteMagnitude }
+        guard let screen = barScreen(placement) else {
+            return .greatestFiniteMagnitude
+        }
         return placement == .top
             ? screen.visibleFrame.width
             : screen.visibleFrame.height
+    }
+
+    /// The most 36pt rows the screen can hold along the axis rows grow
+    /// in: vertically for the top bar, along its length for the side bar.
+    private func barMaxRowCount(_ placement: WindowPlacement) -> Int {
+        guard let screen = barScreen(placement) else { return 1 }
+        let limit = placement == .top
+            ? screen.visibleFrame.height
+            : screen.visibleFrame.width
+        return max(1, Int(limit / TopBarWindow.size.height))
     }
 
     /// Shows the always-visible bar for a placement at its saved
@@ -422,20 +544,12 @@ final class StatusItemController: NSObject {
         case .top:
             installedNow = bars[placement] == nil
             if installedNow {
-                installBar(
-                    placement,
-                    panel: TopBarWindow.make(),
-                    content: topBarContent(for: .top)
-                )
+                installBar(placement, panel: TopBarWindow.make())
             }
         case .side:
             installedNow = bars[placement] == nil
             if installedNow {
-                installBar(
-                    placement,
-                    panel: SideBarWindow.make(),
-                    content: sideBarContent(length: sideBarContentLength)
-                )
+                installBar(placement, panel: SideBarWindow.make())
             }
         case .menuBar, .floating:
             return
@@ -448,10 +562,10 @@ final class StatusItemController: NSObject {
 
     /// Sizes a bar window along its long dimension. On first install the
     /// window hugs its content exactly; afterwards it only grows, so a
-    /// manually widened bar survives fleet changes. The short axis stays
-    /// locked, and the result is always clamped between the content's
-    /// length and the screen. The top bar grows rightward from its left
-    /// edge; the side bar grows downward from its top edge.
+    /// manually widened bar survives fleet changes. The result is always
+    /// clamped between the content's length and the screen. The top bar
+    /// grows rightward from its left edge; the side bar grows downward
+    /// from its top edge.
     private func refreshBarSize(
         _ placement: WindowPlacement,
         initialFit: Bool
@@ -461,7 +575,7 @@ final class StatusItemController: NSObject {
         // The content's length is the floor: manual resizing may widen
         // the bar but never shrink it below what the content needs.
         let minLength = BarGeometry.clampedLength(
-            measureBarContentLength(),
+            barContentMinLength(placement),
             minimum: TopBarWindow.size.height,
             maximum: maxScreenLength
         )
@@ -509,18 +623,54 @@ final class StatusItemController: NSObject {
         )
     }
 
+    /// Applies one bottom-edge drag: the translation converts to a row
+    /// count in 36pt steps against the count the drag began with, so a
+    /// drag down (top bar) or away from the screen edge (side bar) adds
+    /// rows and the opposite removes them.
+    private func applyBarRows(
+        _ placement: WindowPlacement,
+        translation: CGFloat
+    ) {
+        guard let panel = bars[placement] else { return }
+        barRowTranslations[placement] = translation
+        let base = barRowDragBases[placement] ?? storedRowCount(placement)
+        barRowDragBases[placement] = base
+        let steps = Int(
+            (translation / TopBarWindow.size.height).rounded()
+        )
+        let rows = min(
+            max(base + steps, 1),
+            barMaxRowCount(placement)
+        )
+        guard rows != storedRowCount(placement) else { return }
+        setStoredRowCount(rows, placement: placement)
+        applyBarLength(
+            placement == .top ? panel.frame.width : panel.frame.height,
+            to: placement
+        )
+    }
+
     /// Resizes a bar window to `newLength` along its long dimension,
-    /// anchored at its fixed edge, and re-frames the side bar's rotated
-    /// content when that length moves.
+    /// anchored at its fixed edge, and rebuilds the content when the
+    /// length moved or the pills re-balanced into different rows. The
+    /// short dimension grows in 36pt row steps to match.
     private func applyBarLength(
         _ newLength: CGFloat,
         to placement: WindowPlacement
     ) {
         guard let panel = bars[placement] else { return }
         let shortAxis = TopBarWindow.size.height
+        let pillRows = barPillRows(
+            placement: placement,
+            rowLength: newLength - 2 * DashboardTheme.spaceS
+        )
+        let rowCount = max(pillRows.count, 1)
         var frame = panel.frame
         if placement == .top {
-            frame.size = NSSize(width: newLength, height: shortAxis)
+            frame.size = NSSize(
+                width: newLength,
+                height: CGFloat(rowCount) * shortAxis
+            )
         } else {
             frame.origin.y = PanelGeometry.fixedTopOriginY(
                 currentOriginY: panel.frame.origin.y,
@@ -528,15 +678,21 @@ final class StatusItemController: NSObject {
                 newHeight: newLength
             )
             frame.size = NSSize(width: shortAxis, height: newLength)
-            // The rotated content is framed at the window's length;
-            // re-frame its root view when that length moves.
-            if newLength != sideBarContentLength,
-               let hosting = barHostings[placement] {
-                sideBarContentLength = newLength
-                hosting.rootView = AnyView(sideBarContent(length: newLength))
-            }
         }
         panel.setFrame(frame, display: true)
+
+        guard barContentLengths[placement] != newLength
+            || barRowCaches[placement] != pillRows
+        else { return }
+        barContentLengths[placement] = newLength
+        barRowCaches[placement] = pillRows
+        barHostings[placement]?.rootView = AnyView(
+            barContent(
+                placement: placement,
+                length: newLength,
+                pillRows: pillRows
+            )
+        )
     }
 
     /// Re-fits whichever bar is on screen when the fleet changes.
@@ -551,11 +707,10 @@ final class StatusItemController: NSObject {
 
     private func installBar(
         _ placement: WindowPlacement,
-        panel: NSPanel,
-        content: some View
+        panel: NSPanel
     ) {
         guard let surface = panel.contentView else { return }
-        let hosting = NSHostingView(rootView: AnyView(content))
+        let hosting = NSHostingView(rootView: AnyView(EmptyView()))
         hosting.translatesAutoresizingMaskIntoConstraints = false
         surface.addSubview(hosting)
         NSLayoutConstraint.activate([

@@ -84,7 +84,8 @@ final class FleetCoordinator {
                 liveGenerationRate: online
                     ? entry.monitor.snapshot?.activity?.liveGenerationRate
                     : nil,
-                isReachable: online
+                isReachable: online,
+                showsInBars: entry.config.showsInBars
             )
         }
     }

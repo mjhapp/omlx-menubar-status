@@ -102,6 +102,18 @@ struct DebugFleetConfigurationStore: ServerConfigurationStore {
     func setSideBarPosition(_ position: BarWindowPosition?) {
         wrapped.setSideBarPosition(position)
     }
+
+    var topBarRowCount: Int { wrapped.topBarRowCount }
+
+    var sideBarRowCount: Int { wrapped.sideBarRowCount }
+
+    func setTopBarRowCount(_ rows: Int) {
+        wrapped.setTopBarRowCount(rows)
+    }
+
+    func setSideBarRowCount(_ rows: Int) {
+        wrapped.setSideBarRowCount(rows)
+    }
 }
 
 #endif

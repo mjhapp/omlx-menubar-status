@@ -19,11 +19,17 @@ protocol ServerConfigurationStore: Sendable {
     var topBarPosition: BarWindowPosition? { get }
     /// Saved origin of the side-placement bar; nil until dragged.
     var sideBarPosition: BarWindowPosition? { get }
+    /// Rows the user sized the top-placement bar to (at least 1).
+    var topBarRowCount: Int { get }
+    /// Rows the user sized the side-placement bar to (at least 1).
+    var sideBarRowCount: Int { get }
     func setPollingInterval(_ interval: TimeInterval)
     func setMenuBarMetric(_ metric: MenuBarMetric)
     func setWindowPlacement(_ placement: WindowPlacement)
     func setTopBarPosition(_ position: BarWindowPosition?)
     func setSideBarPosition(_ position: BarWindowPosition?)
+    func setTopBarRowCount(_ rows: Int)
+    func setSideBarRowCount(_ rows: Int)
 }
 
 extension ServerConfigurationStore {
@@ -53,6 +59,8 @@ struct UserDefaultsConfigurationStore: ServerConfigurationStore {
         static let windowPlacement = "window.placement"
         static let topBarPosition = "window.topBarPosition"
         static let sideBarPosition = "window.sideBarPosition"
+        static let topBarRowCount = "window.topBarRowCount"
+        static let sideBarRowCount = "window.sideBarRowCount"
     }
 
     /// Apple documents `UserDefaults` as thread-safe; the box just makes
@@ -188,6 +196,25 @@ struct UserDefaultsConfigurationStore: ServerConfigurationStore {
 
     func setSideBarPosition(_ position: BarWindowPosition?) {
         Self.encodeBarPosition(position, into: defaults, key: Keys.sideBarPosition)
+    }
+
+    // MARK: - Bar row counts
+
+    /// Unset or corrupt values read as one row.
+    var topBarRowCount: Int {
+        max(1, defaults.integer(forKey: Keys.topBarRowCount))
+    }
+
+    var sideBarRowCount: Int {
+        max(1, defaults.integer(forKey: Keys.sideBarRowCount))
+    }
+
+    func setTopBarRowCount(_ rows: Int) {
+        defaults.set(max(1, rows), forKey: Keys.topBarRowCount)
+    }
+
+    func setSideBarRowCount(_ rows: Int) {
+        defaults.set(max(1, rows), forKey: Keys.sideBarRowCount)
     }
 
     private static func decodeBarPosition(_ data: Data?) -> BarWindowPosition? {

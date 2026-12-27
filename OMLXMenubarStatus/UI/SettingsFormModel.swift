@@ -57,6 +57,7 @@ final class SettingsFormModel {
                 endpointInput: config.endpointURL.absoluteString,
                 customNameInput: config.customName ?? "",
                 hasStoredAPIKey: key?.isEmpty == false,
+                showsInBars: config.showsInBars,
                 isNew: false
             )
         }
@@ -162,7 +163,8 @@ final class SettingsFormModel {
                 ServerConfig(
                     id: draft.id,
                     endpointURL: url,
-                    customName: custom.isEmpty ? nil : custom
+                    customName: custom.isEmpty ? nil : custom,
+                    showsInBars: draft.showsInBars
                 )
             )
         }
@@ -209,6 +211,7 @@ final class SettingsFormModel {
                 endpointInput: config.endpointURL.absoluteString,
                 customNameInput: config.customName ?? "",
                 hasStoredAPIKey: hasKey(serverID: config.id),
+                showsInBars: config.showsInBars,
                 isNew: false
             )
         }

@@ -11,6 +11,9 @@ struct ServerDraft: Identifiable, Equatable {
     var customNameInput: String
     var apiKeyInput: String = ""
     var hasStoredAPIKey: Bool
+    /// Whether the server appears in the top and side bar placements;
+    /// the dropdown and floating grid always show every server.
+    var showsInBars: Bool = true
     /// True when the row was added in this editing session and has never
     /// been persisted; an untouched new row is dropped on save instead of
     /// failing validation.

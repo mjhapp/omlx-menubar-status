@@ -7,6 +7,9 @@ struct ServerFleetEntry: Equatable, Sendable, Identifiable {
     var displayName: String
     var liveGenerationRate: Double?
     var isReachable: Bool
+    /// Whether the server appears in the bar placements; the dropdown
+    /// and floating grid show every entry regardless.
+    var showsInBars: Bool = true
 }
 
 /// Builds the fleet display list. Phase 1 always produces at most one entry

@@ -1,31 +1,136 @@
 import SwiftUI
 import AppKit
 
-/// The single-line readout shown in the top-placement bar: the placement
-/// picker, the selected server's metrics, and compact server pills.
+/// The readout shown in the top-placement bar: the placement picker, the
+/// selected server's metrics, and compact server pills wrapped across as
+/// many rows as the user sized the bar to.
 ///
 /// No dismiss affordance — the only way out is the segmented control.
-/// Dragging the display area (everything but the picker, which keeps
-/// exclusive claim over its own region) reports incremental translation
-/// along the content's long axis, which the controller turns into a
-/// clamped window resize; the horizontal padding ring still moves the
-/// window. Every metric degrades to "—" so the bar renders identically
-/// offline.
+/// Dragging the content (everywhere but the picker, which keeps exclusive
+/// claim over its own region) reports incremental translation along the
+/// bar's long axis, which the controller turns into a clamped resize;
+/// dragging the thin strip along the bottom edge adds or removes 36pt
+/// rows; the horizontal padding ring still moves the window. Every
+/// metric degrades to "—" so the bar renders identically offline.
 struct TopBarContent: View {
     let coordinator: FleetCoordinator
     /// Observable mirror of the user's window placement.
     var placementState: PlacementState = PlacementState()
     var onPlacementChange: (WindowPlacement) -> Void = { _ in }
-    /// Reports the cumulative translation along the content's long axis
-    /// during a display-area drag; nil disables the resize gesture.
+    /// Server pills grouped per bar row, in display order; the controller
+    /// computes the grouping from measured pill widths and the user's
+    /// row count. Nil falls back to a single row (previews).
+    var pillRows: [[ServerFleetEntry]]? = nil
+    /// Cumulative translation along the content's long axis during a
+    /// display-area drag; nil disables the resize gesture.
     var onResizeChanged: ((CGFloat) -> Void)? = nil
-    /// Fires when a resize drag ends so the controller can reset its
-    /// per-drag state.
+    /// Fires when a long-axis resize drag ends so the controller can
+    /// reset its per-drag state.
     var onResizeEnded: (() -> Void)? = nil
     /// Cursor shown while hovering the resizable region; each placement
     /// orients it for its own screen-space drag direction (the side
     /// bar's content is rotated a quarter turn).
     var resizeCursor: NSCursor = .resizeLeftRight
+    /// Cumulative translation of an in-flight bottom-edge drag; nil
+    /// disables the row-count gesture and hides the strip.
+    var onRowsChanged: ((CGFloat) -> Void)? = nil
+    /// Fires when a row-count drag ends.
+    var onRowsEnded: (() -> Void)? = nil
+    /// Cursor shown while hovering the bottom-edge strip, oriented for
+    /// the placement's screen-space drag direction.
+    var rowsCursor: NSCursor = .resizeUpDown
+
+    private var rows: [[ServerFleetEntry]] {
+        pillRows ?? [coordinator.fleetEntries.filter(\.showsInBars)]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(0..<max(rows.count, 1), id: \.self) { rowIndex in
+                barRow(rowIndex)
+            }
+        }
+        .contentShape(Rectangle())
+        .onContinuousHover(coordinateSpace: .local) { phase in
+            switch phase {
+            case .active: resizeCursor.set()
+            case .ended: NSCursor.arrow.set()
+            }
+        }
+        .gesture(longAxisDrag)
+        .overlay(alignment: .bottom) {
+            if onRowsChanged != nil {
+                rowResizeStrip
+            }
+        }
+        .padding(.horizontal, DashboardTheme.spaceS)
+        .frame(height: CGFloat(max(rows.count, 1)) * TopBarWindow.size.height)
+        .fixedSize()
+    }
+
+    /// One 36pt row: the picker-and-metrics header leads the first row;
+    /// every row carries its slice of the server pills.
+    private func barRow(_ rowIndex: Int) -> some View {
+        HStack(spacing: DashboardTheme.spaceS) {
+            if rowIndex == 0 {
+                TopBarHeader(
+                    coordinator: coordinator,
+                    placementState: placementState,
+                    onPlacementChange: onPlacementChange
+                )
+            }
+            if rowIndex < rows.count {
+                ForEach(rows[rowIndex]) { entry in
+                    ServerPill(entry: entry)
+                }
+            }
+        }
+        .frame(
+            height: TopBarWindow.size.height,
+            alignment: .leading
+        )
+    }
+
+    /// The bottom-edge grab surface: dragging it vertically adds or
+    /// removes 36pt rows (the controller converts the translation).
+    private var rowResizeStrip: some View {
+        Color.clear
+            .frame(height: 8)
+            .contentShape(Rectangle())
+            .onContinuousHover(coordinateSpace: .local) { phase in
+                switch phase {
+                case .active: rowsCursor.set()
+                case .ended: NSCursor.arrow.set()
+                }
+            }
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 2)
+                    .onChanged { value in
+                        onRowsChanged?(value.translation.height)
+                    }
+                    .onEnded { _ in
+                        onRowsEnded?()
+                    }
+            )
+    }
+
+    private var longAxisDrag: some Gesture {
+        DragGesture(minimumDistance: 2)
+            .onChanged { value in
+                onResizeChanged?(value.translation.width)
+            }
+            .onEnded { _ in
+                onResizeEnded?()
+            }
+    }
+}
+
+/// The interactive part of a bar's first row: the placement picker
+/// followed by the selected server's metrics.
+struct TopBarHeader: View {
+    let coordinator: FleetCoordinator
+    var placementState: PlacementState = PlacementState()
+    var onPlacementChange: (WindowPlacement) -> Void = { _ in }
 
     var body: some View {
         HStack(spacing: DashboardTheme.spaceS) {
@@ -40,44 +145,11 @@ struct TopBarContent: View {
             )
             .accessibilityLabel("Window placement")
 
-            resizableDisplayArea
-        }
-        .padding(.horizontal, DashboardTheme.spaceS)
-        .frame(height: 36)
-        .fixedSize()
-    }
-
-    /// Metrics, divider, and server pills — the display-only region that
-    /// doubles as the resize grab surface. The content shape makes the
-    /// gaps between pills part of the region, so the drag works anywhere
-    /// along the bar but never starts on the placement picker.
-    private var resizableDisplayArea: some View {
-        HStack(spacing: DashboardTheme.spaceS) {
             metricsLine
 
             Divider()
-
-            serverPills
         }
         .fixedSize()
-        .contentShape(Rectangle())
-        .onContinuousHover(coordinateSpace: .local) { phase in
-            switch phase {
-            case .active: resizeCursor.set()
-            case .ended: NSCursor.arrow.set()
-            }
-        }
-        .gesture(resizeGesture)
-    }
-
-    private var resizeGesture: some Gesture {
-        DragGesture(minimumDistance: 2)
-            .onChanged { value in
-                onResizeChanged?(value.translation.width)
-            }
-            .onEnded { _ in
-                onResizeEnded?()
-            }
     }
 
     // MARK: - Metrics
@@ -125,17 +197,6 @@ struct TopBarContent: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(label): \(value ?? "unavailable")")
     }
-
-    // MARK: - Server pills
-
-    private var serverPills: some View {
-        HStack(spacing: DashboardTheme.spaceXS) {
-            ForEach(coordinator.fleetEntries) { entry in
-                ServerPill(entry: entry)
-            }
-        }
-        .fixedSize()
-    }
 }
 
 #if DEBUG
@@ -158,6 +219,37 @@ struct TopBarContent: View {
         .padding(6)
         .background(.black.opacity(0.85))
         .preferredColorScheme(.dark)
+}
+
+#Preview("Top bar — balanced rows") {
+    @Previewable var entries = PreviewFleets.busy.fleetEntries
+    TopBarContent(
+        coordinator: PreviewFleets.busy,
+        pillRows: [
+            Array(entries.prefix(1)),
+            Array(entries.dropFirst(1).prefix(1)),
+            Array(entries.suffix(1)),
+        ]
+    )
+    .padding(6)
+    .background(.black.opacity(0.85))
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Top bar — condensed (pills hidden from bars)") {
+    @Previewable var entries = PreviewFleets.busy.fleetEntries.map {
+        entry in
+        var condensed = entry
+        condensed.showsInBars = false
+        return condensed
+    }
+    TopBarContent(
+        coordinator: PreviewFleets.busy,
+        pillRows: [entries.filter(\.showsInBars)]
+    )
+    .padding(6)
+    .background(.black.opacity(0.85))
+    .preferredColorScheme(.dark)
 }
 
 #Preview("Side bar — rotated clockwise") {

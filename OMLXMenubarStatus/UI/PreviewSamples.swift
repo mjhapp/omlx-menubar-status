@@ -180,6 +180,10 @@ final class PreviewConfigurationStore: ServerConfigurationStore {
     func setWindowPlacement(_ placement: WindowPlacement) {}
     func setTopBarPosition(_ position: BarWindowPosition?) {}
     func setSideBarPosition(_ position: BarWindowPosition?) {}
+    var topBarRowCount: Int { 1 }
+    var sideBarRowCount: Int { 1 }
+    func setTopBarRowCount(_ rows: Int) {}
+    func setSideBarRowCount(_ rows: Int) {}
 }
 
 /// In-memory key store for previews.
