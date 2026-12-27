@@ -126,6 +126,52 @@ struct BarRowLayoutTests {
         #expect(BarRowLayout.rowWidth([], spacing: 12) == 0)
     }
 
+    /// A header plus twelve servers of varied name lengths — the fleet
+    /// the bars were hand-tested against.
+    private let largeFleet: [CGFloat] = [
+        420, // header: picker + metrics
+        150, 200, 260, 110, 250, 90, 100, 280, 160, 80, 240, 200,
+    ]
+
+    @Test("A large fleet that fits balances across the requested rows")
+    func largeFleetBalances() {
+        let rows = BarRowLayout.rows(
+            itemWidths: largeFleet,
+            spacing: spacing,
+            rowLength: 1_500,
+            rowCount: 3
+        )
+        #expect(rows.count == 3)
+        #expect(rows.flatMap { $0 } == Array(largeFleet.indices))
+        #expect(rows.first?.first == 0)
+        for row in rows {
+            #expect(
+                BarRowLayout.rowWidth(
+                    row.map { largeFleet[$0] },
+                    spacing: spacing
+                ) <= 1_500
+            )
+        }
+    }
+
+    @Test("A large fleet on a narrow screen overflows only its last row")
+    func largeFleetOverflowsOnlyLastRow() {
+        let rowLength: CGFloat = 800
+        let rows = BarRowLayout.rows(
+            itemWidths: largeFleet,
+            spacing: spacing,
+            rowLength: rowLength,
+            rowCount: 2
+        )
+        #expect(rows.count == 2)
+        #expect(rows.flatMap { $0 } == Array(largeFleet.indices))
+        let widths = rows.map { row in
+            BarRowLayout.rowWidth(row.map { largeFleet[$0] }, spacing: spacing)
+        }
+        #expect(widths.dropLast().allSatisfy { $0 <= rowLength })
+        #expect((widths.last ?? 0) > rowLength)
+    }
+
     @Test("Rows stay contiguous and cover every item in order")
     func rowsAreContiguousAndComplete() {
         let items = widths(
