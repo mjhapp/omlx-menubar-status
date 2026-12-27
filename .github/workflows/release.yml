@@ -15,7 +15,7 @@ jobs:
       APP_NAME: OMLXMenubarStatus
       KEYCHAIN_NAME: release.keychain
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install XcodeGen
         run: brew install xcodegen
