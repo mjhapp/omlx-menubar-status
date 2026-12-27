@@ -34,10 +34,10 @@ final class StatusItemController: NSObject {
     private var barRowCaches: [WindowPlacement: [[ServerFleetEntry]]] = [:]
     /// The window length each bar's content is currently framed at.
     private var barContentLengths: [WindowPlacement: CGFloat] = [:]
-    /// Cumulative translation of each in-flight bottom-edge row drag,
-    /// and the stored row count it began from.
-    private var barRowTranslations: [WindowPlacement: CGFloat] = [:]
+    /// The stored row count an in-flight bottom-edge drag began from and
+    /// the row count it has previewed so far.
     private var barRowDragBases: [WindowPlacement: Int] = [:]
+    private var barRowDragTargets: [WindowPlacement: Int] = [:]
     private var barMoveTasks: [WindowPlacement: Task<Void, Never>] = [:]
     private var monitors: [Any] = []
     private var topAnchorY: CGFloat = 0
@@ -388,8 +388,7 @@ final class StatusItemController: NSObject {
                 self?.applyBarRows(placement, translation: translation)
             },
             onRowsEnded: { [weak self] in
-                self?.barRowTranslations[placement] = nil
-                self?.barRowDragBases[placement] = nil
+                self?.commitBarRows(placement)
             },
             // The bottom-edge strip drags along the screen axis
             // perpendicular to the long-axis region.
@@ -560,13 +559,14 @@ final class StatusItemController: NSObject {
     /// Applies one bottom-edge drag: the translation converts to a row
     /// count in row-pitch steps against the count the drag began with,
     /// so a drag down (top bar) or away from the screen edge (side bar)
-    /// adds rows and the opposite removes them.
+    /// adds rows and the opposite removes them. Only the window's short
+    /// dimension tracks the drag live — no measuring, persisting, or
+    /// rebuilding until the drag ends, so the drag stays smooth.
     private func applyBarRows(
         _ placement: WindowPlacement,
         translation: CGFloat
     ) {
         guard bars[placement] != nil else { return }
-        barRowTranslations[placement] = translation
         let base = barRowDragBases[placement] ?? storedRowCount(placement)
         barRowDragBases[placement] = base
         let steps = Int(
@@ -576,7 +576,56 @@ final class StatusItemController: NSObject {
             max(base + steps, 1),
             barMaxRowCount(placement)
         )
-        guard rows != storedRowCount(placement) else { return }
+        barRowDragTargets[placement] = rows
+        applyBarRowPreview(rows, to: placement)
+    }
+
+    /// Live row-drag feedback: the window's short dimension tracks the
+    /// previewed row count, anchored like a committed resize. The
+    /// content keeps its current grouping until the drag ends — the
+    /// extra space simply shows the bar's surface.
+    private func applyBarRowPreview(
+        _ rows: Int,
+        to placement: WindowPlacement
+    ) {
+        guard let panel = bars[placement] else { return }
+        let shortAxis = CGFloat(rows) * TopBarContent.rowPitch
+        var frame = panel.frame
+        if placement == .top {
+            frame.origin.y = PanelGeometry.fixedTopOriginY(
+                currentOriginY: frame.origin.y,
+                currentHeight: frame.height,
+                newHeight: shortAxis
+            )
+            frame.size.height = shortAxis
+        } else {
+            frame.origin.x = BarGeometry.fixedEdgeOriginX(
+                currentOriginX: frame.origin.x,
+                currentWidth: frame.width,
+                newWidth: shortAxis,
+                isFlushRight: isBarInRightHalf(panel)
+            )
+            frame.size.width = shortAxis
+        }
+        if let screen = barScreen(placement) {
+            frame.origin = BarGeometry.clampedOrigin(
+                frame.origin,
+                size: frame.size,
+                visible: screen.visibleFrame
+            )
+        }
+        panel.setFrame(frame, display: true)
+    }
+
+    /// Ends a row drag: persists the previewed count (when it moved) and
+    /// re-fits the bar's content once, in a single reflow.
+    private func commitBarRows(_ placement: WindowPlacement) {
+        defer {
+            barRowDragBases[placement] = nil
+            barRowDragTargets[placement] = nil
+        }
+        guard let rows = barRowDragTargets[placement],
+              rows != storedRowCount(placement) else { return }
         setStoredRowCount(rows, placement: placement)
         refreshBarSize(placement)
     }
@@ -614,13 +663,14 @@ final class StatusItemController: NSObject {
                 currentHeight: frame.height,
                 newHeight: newLength
             )
-            // Width grows inward: a window flush against the right edge
-            // keeps its right edge, any other keeps its origin.
+            // Width grows inward: a bar in the right half of its screen
+            // keeps its right edge, one in the left half keeps its
+            // origin.
             frame.origin.x = BarGeometry.fixedEdgeOriginX(
                 currentOriginX: frame.origin.x,
                 currentWidth: frame.width,
                 newWidth: shortAxis,
-                isFlushRight: isFlushRight(panel)
+                isFlushRight: isBarInRightHalf(panel)
             )
             frame.size = NSSize(width: shortAxis, height: newLength)
         }
@@ -647,13 +697,15 @@ final class StatusItemController: NSObject {
         )
     }
 
-    /// Whether a window sits flush against its screen's right edge (a
-    /// couple of points of slack), the side bar's default perch.
-    private func isFlushRight(_ panel: NSPanel) -> Bool {
-        let screen = NSScreen.screens.first { $0.frame.contains(panel.frame.origin) }
-            ?? NSScreen.main
+    /// Whether a window sits in the right half of its screen: the side
+    /// bar grows inward, so a right-half bar keeps its right edge while
+    /// widening and a left-half bar keeps its origin.
+    private func isBarInRightHalf(_ panel: NSPanel) -> Bool {
+        let screen = NSScreen.screens.first {
+            $0.frame.contains(panel.frame.origin)
+        } ?? NSScreen.main
         guard let screen else { return true }
-        return panel.frame.maxX >= screen.visibleFrame.maxX - 2
+        return panel.frame.midX >= screen.frame.midX
     }
 
     /// Re-fits whichever bar is on screen when the fleet changes.
