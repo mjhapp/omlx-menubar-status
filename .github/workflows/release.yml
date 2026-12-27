@@ -110,8 +110,14 @@ jobs:
           # submit the zip, then remove it. Never echoed or logged.
           umask 077
           printf '%s' "$ASC_KEY_P8" > AuthKey.p8
+          # ditto, not zip: zip follows the symlinks inside
+          # Sparkle.framework/Versions and stores duplicate copies,
+          # which breaks the framework structure and makes the
+          # notary reject the bundle ("signature of the binary is
+          # invalid"). ditto preserves symlinks (Apple's documented
+          # packaging step).
           cd build/Export
-          zip -qr submission.zip OMLXMenubarStatus.app
+          ditto -c -k --sequesterRsrc --keepParent OMLXMenubarStatus.app submission.zip
           cd ../..
           xcrun notarytool submit build/Export/submission.zip \
             --key AuthKey.p8 \
@@ -124,8 +130,12 @@ jobs:
       - name: Package final zip (after staple)
         run: |
           rm build/Export/submission.zip
+          # ditto, not zip — same symlink reason as the notarization
+          # zip: this is the artifact Sparkle downloads and extracts
+          # on users' Macs; flattened symlinks would corrupt the
+          # installed framework.
           cd build/Export
-          zip -qr "$APP_NAME.zip" "$APP_NAME.app"
+          ditto -c -k --keepParent "$APP_NAME.app" "$APP_NAME.zip"
           shasum -a 256 "$APP_NAME.zip" > "$APP_NAME.zip.sha256"
 
       - name: Package DMG (after staple)
