@@ -417,21 +417,32 @@ final class StatusItemController: NSObject {
     /// view rotated clockwise a quarter turn as a raster, pixel-for-pixel,
     /// text included, framed so the rotation fills the swapped-dimensions
     /// window exactly.
+    ///
+    /// The content is pinned to its leading edge — the picker's side —
+    /// in a frame exactly the window's size, so an overflowing last row
+    /// runs off the trailing end (the right of the top bar, the bottom
+    /// of the side bar) instead of being centered and clipped at both.
     private func barContent(
         placement: WindowPlacement,
         length: CGFloat,
         pillRowIDs: [[String]]
     ) -> some View {
         let content = topBarContent(for: placement, pillRowIDs: pillRowIDs)
+        let height = CGFloat(max(pillRowIDs.count, 1)) * TopBarContent.rowPitch
         guard placement == .side else {
             return AnyView(
-                content.frame(maxWidth: .infinity, alignment: .leading)
+                content.frame(
+                    width: length,
+                    height: height,
+                    alignment: .topLeading
+                )
             )
         }
-        let height = CGFloat(max(pillRowIDs.count, 1)) * TopBarContent.rowPitch
         return AnyView(
             content
-                .frame(width: length, height: height)
+                // Leading before the clockwise rotation is the top of
+                // the screen after it.
+                .frame(width: length, height: height, alignment: .topLeading)
                 .fixedSize()
                 .rotationEffect(.degrees(90))
                 .frame(
