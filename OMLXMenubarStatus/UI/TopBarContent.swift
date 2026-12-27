@@ -22,27 +22,46 @@ struct TopBarContent: View {
     /// Observable mirror of the user's window placement.
     var placementState: PlacementState = PlacementState()
     var onPlacementChange: (WindowPlacement) -> Void = { _ in }
-    /// Server pills grouped per bar row, in display order; the controller
+    /// Server IDs grouped per bar row, in display order; the controller
     /// computes the grouping from measured pill widths and the user's
-    /// row count. Nil falls back to a single row (previews).
-    var pillRows: [[ServerFleetEntry]]? = nil
-    /// Cumulative translation of an in-flight bottom-edge drag; nil
-    /// disables the row-count gesture and hides the strip.
+    /// row count. The pills themselves read live from the coordinator,
+    /// so rates update without the grouping (or the root view) changing.
+    /// Nil falls back to a single row (previews).
+    var pillRowIDs: [[String]]? = nil
+    /// Fires on every event of an in-flight bottom-edge drag with the
+    /// gesture's local translation; nil disables the row-count gesture
+    /// and hides the strip.
     var onRowsChanged: ((CGFloat) -> Void)? = nil
     /// Fires when a row-count drag ends.
     var onRowsEnded: (() -> Void)? = nil
+    /// Fires when the pointer enters (true) or leaves (false) the
+    /// bottom-edge strip, so the window can stop treating a press there
+    /// as a window move.
+    var onRowStripHover: ((Bool) -> Void)? = nil
     /// Cursor shown while hovering the bottom-edge strip, oriented for
     /// the placement's screen-space drag direction.
     var rowsCursor: NSCursor = .resizeUpDown
 
+    /// The live entries for each row.
     private var rows: [[ServerFleetEntry]] {
-        pillRows ?? [coordinator.fleetEntries.filter(\.showsInBars)]
+        let entries = coordinator.fleetEntries
+        guard let pillRowIDs else { return [entries.filter(\.showsInBars)] }
+        let byID = Dictionary(
+            entries.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return pillRowIDs.map { row in row.compactMap { byID[$0] } }
     }
 
     var body: some View {
+        let rows = rows
+        let rowCount = max(rows.count, 1)
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(0..<max(rows.count, 1), id: \.self) { rowIndex in
-                barRow(rowIndex)
+            ForEach(0..<rowCount, id: \.self) { rowIndex in
+                barRow(
+                    rowIndex,
+                    pills: rowIndex < rows.count ? rows[rowIndex] : []
+                )
             }
         }
         .overlay(alignment: .bottom) {
@@ -51,13 +70,16 @@ struct TopBarContent: View {
             }
         }
         .padding(.horizontal, DashboardTheme.spaceS)
-        .frame(height: CGFloat(max(rows.count, 1)) * Self.rowPitch)
+        .frame(height: CGFloat(rowCount) * Self.rowPitch)
         .fixedSize()
     }
 
     /// One row: the picker-and-metrics header leads the first row;
     /// every row carries its slice of the server pills.
-    private func barRow(_ rowIndex: Int) -> some View {
+    private func barRow(
+        _ rowIndex: Int,
+        pills: [ServerFleetEntry]
+    ) -> some View {
         HStack(spacing: DashboardTheme.spaceS) {
             if rowIndex == 0 {
                 TopBarHeader(
@@ -66,10 +88,8 @@ struct TopBarContent: View {
                     onPlacementChange: onPlacementChange
                 )
             }
-            if rowIndex < rows.count {
-                ForEach(rows[rowIndex]) { entry in
-                    ServerPill(entry: entry)
-                }
+            ForEach(pills) { entry in
+                ServerPill(entry: entry)
             }
         }
         .frame(
@@ -92,11 +112,15 @@ struct TopBarContent: View {
         .onContinuousHover(coordinateSpace: .local) { phase in
             switch phase {
             case .active:
-                stripHovering = true
                 rowsCursor.set()
+                if !stripHovering {
+                    stripHovering = true
+                    onRowStripHover?(true)
+                }
             case .ended:
-                stripHovering = false
                 NSCursor.arrow.set()
+                stripHovering = false
+                onRowStripHover?(false)
             }
         }
         .highPriorityGesture(
@@ -219,13 +243,13 @@ struct TopBarHeader: View {
 }
 
 #Preview("Top bar — balanced rows") {
-    @Previewable var entries = PreviewFleets.busy.fleetEntries
+    @Previewable var ids = PreviewFleets.busy.fleetEntries.map(\.id)
     TopBarContent(
         coordinator: PreviewFleets.busy,
-        pillRows: [
-            Array(entries.prefix(2)),
-            Array(entries.dropFirst(2).prefix(2)),
-            Array(entries.suffix(2)),
+        pillRowIDs: [
+            Array(ids.prefix(2)),
+            Array(ids.dropFirst(2).prefix(2)),
+            Array(ids.dropFirst(4)),
         ]
     )
     .padding(6)
@@ -234,15 +258,9 @@ struct TopBarHeader: View {
 }
 
 #Preview("Top bar — condensed (pills hidden from bars)") {
-    @Previewable var entries = PreviewFleets.busy.fleetEntries.map {
-        entry in
-        var condensed = entry
-        condensed.showsInBars = false
-        return condensed
-    }
     TopBarContent(
         coordinator: PreviewFleets.busy,
-        pillRows: [entries.filter(\.showsInBars)]
+        pillRowIDs: [[]]
     )
     .padding(6)
     .background(.black.opacity(0.85))

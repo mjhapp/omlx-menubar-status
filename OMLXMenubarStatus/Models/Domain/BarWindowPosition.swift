@@ -60,17 +60,16 @@ enum BarGeometry {
         min(max(length, minimum), max(minimum, maximum))
     }
 
-    /// The origin x that keeps a window attached to the screen edge it
-    /// is flush against while its width changes: flush-right windows
-    /// keep their right edge (growing inward), every other window keeps
-    /// its origin.
+    /// The origin x for a window whose width changes: when
+    /// `keepsRightEdge`, the right edge stays put (the window grows
+    /// leftward); otherwise the origin — the left edge — stays put.
     static func fixedEdgeOriginX(
         currentOriginX: CGFloat,
         currentWidth: CGFloat,
         newWidth: CGFloat,
-        isFlushRight: Bool
+        keepsRightEdge: Bool
     ) -> CGFloat {
-        isFlushRight
+        keepsRightEdge
             ? currentOriginX + currentWidth - newWidth
             : currentOriginX
     }
