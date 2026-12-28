@@ -18,6 +18,9 @@ struct ServerDraftRow: View {
                     removeButton
                 }
             }
+            if draft.isInsecureEndpoint {
+                insecureWarning
+            }
             nameField
             HStack {
                 keyField
@@ -43,11 +46,28 @@ struct ServerDraftRow: View {
 
     private var endpointField: some View {
         TextField(
-            "http://192.168.1.20:8000",
+            "http://127.0.0.1:8000",
             text: $draft.endpointInput
         )
         .accessibilityLabel("Server URL")
         .textFieldStyle(.roundedBorder)
+    }
+
+    /// Shown while the URL is plain HTTP on a non-loopback host: the API
+    /// key would travel unencrypted, so recommend oMLX's TLS instead.
+    private var insecureWarning: some View {
+        HStack(alignment: .firstTextBaseline, spacing: DashboardTheme.spaceXS) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .accessibilityHidden(true)
+            Text(
+                "This server uses plain HTTP, so your API key and stats "
+                    + "travel unencrypted. For network access, enable TLS "
+                    + "in oMLX — see the README."
+            )
+        }
+        .font(.caption)
+        .foregroundStyle(.red)
+        .accessibilityElement(children: .combine)
     }
 
     private var removeButton: some View {
@@ -79,6 +99,25 @@ struct ServerDraftRow: View {
 }
 
 #Preview("Server draft row") {
+    @Previewable @State var draft = ServerDraft(
+        id: "sample",
+        endpointInput: "http://127.0.0.1:8000",
+        customNameInput: "Lab box",
+        hasStoredAPIKey: true,
+        isNew: false
+    )
+    ServerDraftRow(
+        draft: $draft,
+        canRemove: true,
+        onRemove: {},
+        onRemoveKey: {}
+    )
+    .padding()
+    .frame(width: 420)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Server draft row — insecure HTTP endpoint") {
     @Previewable @State var draft = ServerDraft(
         id: "sample",
         endpointInput: "http://192.168.1.20:8000",

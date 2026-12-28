@@ -168,8 +168,8 @@ final class SettingsFormModel {
             }
             guard let url = validatedURL(endpoint) else {
                 outcome = .failed(
-                    "Enter a full URL like http://192.168.1.20:8000 "
-                        + "for server \(offset + 1)."
+                    "Enter a full URL like https://your-server:8443 or "
+                        + "http://127.0.0.1:8000 for server \(offset + 1)."
                 )
                 return
             }

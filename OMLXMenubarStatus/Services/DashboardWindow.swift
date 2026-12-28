@@ -7,6 +7,7 @@ import AppKit
 /// lights are hidden, and a vibrant surface fills the frame behind the
 /// SwiftUI content. Window level floats above other apps; the app never
 /// hides it on deactivation.
+@MainActor
 enum DashboardWindow {
     /// Fallback title-bar height used until AppKit reports a real one.
     static let fallbackTitlebarHeight: CGFloat = 28

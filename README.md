@@ -51,6 +51,49 @@ by Apple — macOS opens them with no Gatekeeper warnings.
 **Requirements:** macOS 26 or later, and at least one oMLX server. After
 launching, open Settings (gear icon) and add your server's URL and API key.
 
+### Encrypting network access (TLS)
+
+Plain HTTP is fine on the same Mac — `http://127.0.0.1:8000` never
+leaves the machine. For servers reached over the network, turn on
+oMLX's built-in TLS so your API key isn't sent in the clear. With TLS
+on, the server is served at `https://<host>:8443`, and the plain HTTP
+port stays available on `127.0.0.1` only.
+
+**1. Create a certificate** (on the Mac running oMLX). [mkcert](https://github.com/FiloSottile/mkcert)
+makes a local certificate authority that macOS trusts automatically:
+
+```sh
+brew install mkcert
+mkcert -install
+mkdir -p ~/.omlx/tls && cd ~/.omlx/tls
+mkcert -cert-file chain.pem -key-file key.pem your-server.local
+chmod 600 key.pem
+```
+
+Replace `your-server.local` with every name or IP clients will use to
+reach the server — the certificate must list them all, or connections
+will fail with a name error.
+
+**2. Turn on TLS** in the oMLX web dashboard
+(`http://127.0.0.1:8000/admin`, or *Open Web Dashboard* from the oMLX
+menubar app): **Settings → Global → TLS**. Enable it, keep port
+`8443`, and point the cert and key fields at
+`~/.omlx/tls/chain.pem` and `~/.omlx/tls/key.pem`. Save and restart
+the server when prompted.
+
+**3. Trust the certificate on the client Mac.** If this app runs on a
+*different* Mac than the server, copy `$(mkcert -CAROOT)/rootCA.pem`
+from the server to the client, double-click it in Keychain Access, and
+set it to **Always Trust**. Same Mac? Nothing to do.
+
+**4. Connect.** Add the server in this app as
+`https://your-server.local:8443` with your API key, and verify first
+with:
+
+```sh
+curl --fail "https://your-server.local:8443/health"
+```
+
 ## Building from source
 
 ```sh

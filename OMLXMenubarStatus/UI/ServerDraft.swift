@@ -19,6 +19,21 @@ struct ServerDraft: Identifiable, Equatable {
     /// failing validation.
     var isNew: Bool
 
+    /// True when the endpoint is plain HTTP on a non-loopback host: the
+    /// API key would cross the network unencrypted, so the row warns and
+    /// recommends TLS. Loopback HTTP (`localhost`, `127.*`, `::1`) never
+    /// leaves the machine and is safe. Unparsable or partial input is not
+    /// flagged — the warning appears once the URL parses.
+    var isInsecureEndpoint: Bool {
+        let trimmed = endpointInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed),
+              url.scheme?.lowercased() == "http",
+              let host = url.host,
+              !host.isEmpty
+        else { return false }
+        return !ServerIdentity.isLoopback(host)
+    }
+
     /// Row label in the "Dashboard follows" picker.
     var displayLabel: String {
         let custom = customNameInput.trimmingCharacters(in: .whitespacesAndNewlines)

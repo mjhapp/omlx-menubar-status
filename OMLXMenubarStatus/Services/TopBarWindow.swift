@@ -10,6 +10,7 @@ import AppKit
 /// removes rows and the controller re-fits the window. The side window
 /// uses the top window's nominal dimensions swapped, so its rotated
 /// content fits pixel-for-pixel.
+@MainActor
 enum TopBarWindow {
     /// Nominal size the panels are created at; the controller resizes
     /// them to the content's length immediately after install.
@@ -51,6 +52,7 @@ enum TopBarWindow {
 
 /// The tall-and-skinny side-placement window: the top bar's window with
 /// its dimensions swapped, hosting the same content rotated clockwise.
+@MainActor
 enum SideBarWindow {
     static let size = NSSize(
         width: TopBarWindow.size.height,
