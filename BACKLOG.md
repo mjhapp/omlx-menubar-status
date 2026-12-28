@@ -272,9 +272,9 @@ All in `OMLXMenubarStatus/Services/APIKeyStore.swift`
       the credentials to UserDefaults (server list JSON) and display
       them. `OMLXHTTPClient.makeRequest` drops userinfo when building
       the request, so nothing leaks over the wire — but don't store it.
-- [ ] Delete the stray 0-byte file literally named
+- [x] Delete the stray 0-byte file literally named
       `OMLXMenubarStatus/*.swift` (shell-glob accident; XcodeGen would
-      otherwise pick it up as a source).
+      otherwise pick it up as a source). Deleted 2026-12-28.
 - [ ] Test: `SettingsFormModelTests` case for a userinfo URL failing
       validation.
 
