@@ -3,14 +3,14 @@
     <channel>
         <title>OMLXMenubarStatus</title>
         <item>
-            <title>0.4</title>
-            <pubDate>Sun, 27 Dec 2026 17:55:07 +0000</pubDate>
-            <sparkle:version>7</sparkle:version>
-            <sparkle:shortVersionString>0.4</sparkle:shortVersionString>
+            <title>0.4.1</title>
+            <pubDate>Mon, 28 Dec 2026 07:54:15 +0000</pubDate>
+            <sparkle:version>8</sparkle:version>
+            <sparkle:shortVersionString>0.4.1</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[Build 7 (bundle version 0.4). Signed with Developer ID and notarized by Apple.
+            <description sparkle:format="markdown"><![CDATA[Build 8 (bundle version 0.4.1). Signed with Developer ID and notarized by Apple.
 ]]></description>
-            <enclosure url="https://github.com/mjhapp/omlx-menubar-status/releases/download/v0.4/OMLXMenubarStatus.zip" length="3423320" type="application/octet-stream" sparkle:edSignature="Dea59K8ham9pyhzbzOdeoZtsQ2mQUD+cUe0pbvM8gLG8mSIQe287dwc6OS/4kwMYS90CegzPXpxEBdg1VRAfDg=="/>
+            <enclosure url="https://github.com/mjhapp/omlx-menubar-status/releases/download/v0.4.1/OMLXMenubarStatus.zip" length="3426583" type="application/octet-stream" sparkle:edSignature="ekcc1HMGDklUN9eOYTY/TQxK1DoS06z/G+sd37rO3YDM7L9w0qEnVaGm2FZIRZtyZy11knRqUodTupWuix9sCA=="/>
         </item>
     </channel>
 </rss>
