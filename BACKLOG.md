@@ -46,13 +46,14 @@ all three enums `@MainActor` (zero call-site changes — every caller in
 Build is warning-free (concurrency) and 192/192 tests pass. Remaining
 audit findings are items 8–11 below.
 
-## 3. Floating-window layout options
+## ~~3. Floating-window layout options~~ (superseded by 4/5)
 
-A skinny/compact layout option for the pinned dashboard window, with
-choices: **Full**, **wide and short**, **skinny and tall**. Needs a
-display-model for the chosen layout, a Settings (or in-window) control,
-and width/height variants of `MenuBarContent` plus the window-resize
-math in `StatusItemController.applyDashboardContentSize`.
+Superseded 2026-12-28: the wanted shapes shipped as dedicated
+placements instead of a dashboard layout switch — items 4 and 5
+delivered the short-wide top bar and the tall-skinny side bar via the
+placement picker (persisted, selectable). The floating dashboard stays
+full-width with a fixed top edge and content-following height, so no
+`MenuBarContent` width/height variants are needed.
 
 ## 6. Cleartext-HTTP endpoint warning + TLS guidance (security audit F5)
 
